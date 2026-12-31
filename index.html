@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>觀音山球場 AB 測距</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--card:#16213a;--border:#243252;--text:#eef2fb;--sub:#9aa7c2;--green:#22c55e;--red:#ef4444;--yellow:#facc15;--orange:#fb923c;--blue:#60a5fa}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-text-size-adjust:100%}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:900px;margin:0 auto}
+#mapwrap{position:relative;flex:1 1 auto;min-height:220px}
+#map{position:absolute;inset:0;background:#05080f}
+.leaflet-container{background:#05080f;font-family:inherit}
+.leaflet-control-attribution{background:#00000088!important;color:#ffffffcc!important;font-size:10px}
+.leaflet-control-attribution a{color:#cbd5e1!important}
+.leaflet-bar a{background:#0b1220dd!important;color:var(--text)!important;border-color:var(--border)!important}
+.hdr{position:absolute;left:8px;top:8px;z-index:1000;background:#111a2ecc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:14px;padding:8px 12px;pointer-events:none;max-width:calc(100% - 70px)}
+.hdr .t{font-size:16px;font-weight:700}
+.hdr .s{font-size:11px;color:var(--sub)}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:1000;background:#0b1220dd;border:1px solid var(--border);border-radius:12px;padding:6px 12px;font-size:13px;max-width:90%;text-align:center;display:none}
+.mk{width:34px;height:34px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #000a}
+.mk.a{background:var(--green)}.mk.b{background:var(--red)}
+.lbl{background:#0b1220dd;color:#fff;border:none;border-radius:12px;padding:2px 10px;font-weight:700;font-size:13px;box-shadow:none;white-space:nowrap}
+.lbl:before{display:none}
+.blk{width:18px;height:18px;border-radius:50%;background:var(--orange);border:2px solid #0b1220}
+.blktxt{color:var(--orange);font-weight:700;font-size:12px;text-shadow:0 0 3px #0b1220,0 0 3px #0b1220;white-space:nowrap;background:none;border:none;box-shadow:none}
+.blktxt:before{display:none}
+#bottom{flex:0 0 auto;background:var(--bg);padding:6px 8px calc(8px + env(safe-area-inset-bottom));max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.hint{font-size:13px;color:var(--sub);margin:2px 4px 6px}
+.panel{background:#111a2ee6;border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:8px}
+.row{display:flex;align-items:center;justify-content:space-between}
+.side{text-align:center;width:60px}
+.circ{width:40px;height:40px;border-radius:20px;margin:0 auto;line-height:40px;font-weight:800;font-size:18px}
+.mid{text-align:center;flex:1}
+.big{font-size:46px;font-weight:800;color:var(--yellow);line-height:1.05}
+.unit{font-size:18px;color:var(--yellow);margin-left:6px}
+.yd{font-size:20px;font-weight:700}
+.sub{font-size:12px;color:var(--sub)}
+.cards{display:flex;gap:8px;margin-top:12px}
+.card{flex:1;background:var(--card);border-radius:12px;padding:10px;min-width:0}
+.card .v{font-size:20px;font-weight:700}
+.slope{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:12px}
+.two{display:flex;gap:8px;margin-top:12px}
+.two>div{flex:1;background:var(--panel);border-radius:12px;padding:10px;text-align:center}
+.two .n{font-size:30px;font-weight:800}
+input[type=range]{width:100%;accent-color:var(--orange)}
+.ghost{margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:6px 10px;cursor:pointer;font-size:13px}
+.profbox{margin-top:12px}
+.verdict{margin-top:8px;padding:10px;border-radius:12px}
+.btns{display:flex;gap:6px;margin-bottom:6px}
+.btns button{flex:1;min-width:0;padding:8px 2px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;line-height:1.3}
+.btns button.on-a{border:2px solid var(--green);background:#22c55e33}
+.btns button.on-b{border:2px solid var(--red);background:#ef444433}
+.btns button.on-s{border:2px solid var(--orange);background:#fb923c33}
+details{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:8px 12px;margin-top:8px;font-size:13px}
+summary{cursor:pointer;font-weight:700}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-size:12px;text-align:center}
+th,td{border:1px solid var(--border);padding:4px 2px}
+th{background:var(--card);color:var(--sub);font-weight:600}
+.note{color:var(--sub);font-size:12px;margin-top:8px;line-height:1.5}
+@media (min-width:700px){.big{font-size:56px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="hdr"><div class="t">觀音山高爾夫球場</div><div class="s">高雄市大樹區三和路140號 · AB 兩點測距</div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div id="bottom">
+    <div class="btns">
+      <button id="btnA"><span style="color:var(--green)">A</span><br>設 A 點</button>
+      <button id="btnB"><span style="color:var(--red)">B</span><br>設 B 點</button>
+      <button id="btnLoc">◎<br>定位</button>
+      <button id="btnSlope">⌒<br>坡度</button>
+      <button id="btnClear">✕<br>清除</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="panel" id="result" style="display:none"></div>
+    <div class="hint" id="slopeHint" style="display:none">先在地圖上設定 A、B 兩點，就會顯示坡度與建議出桿距離。</div>
+
+    <details>
+      <summary>各洞資料（藍梯）</summary>
+      <table id="scoreOut"></table>
+      <table id="scoreIn"></table>
+      <div class="note">全場 18 洞，標準桿 72，藍梯全長 7,030 碼。來源：公開的觀音山高爾夫俱樂部球洞資料。查不到各洞發球台與果嶺的可靠座標，所以沒有做逐洞導航，請直接在地圖上自由測距。</div>
+    </details>
+    <details>
+      <summary>使用說明與限制</summary>
+      <div class="note">
+        點地圖依序設定 A、B 兩點；之後可用「設 A 點」「設 B 點」決定下一次點擊要改哪一點，也可以直接拖曳標記。雙指或滾輪縮放、拖曳地圖移動。<br>
+        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>
+        「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
+        高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。<br>
+        衛星影像 © Esri, Maxar, Earthstar Geographics；高度資料：Open-Meteo Elevation API（Copernicus DEM），離線備援為 Copernicus DEM GLO-30。
+      </div>
+    </details>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+var M_PER_YD = 0.9144, EYE_H = 1.5, SAMPLES = 81;
+var C = {green:"#22c55e",red:"#ef4444",yellow:"#facc15",orange:"#fb923c",blue:"#60a5fa",sub:"#9aa7c2",border:"#243252"};
+// 備援高程：Copernicus DEM GLO-30，單位 0.1 公尺；第 0 列在最北
+var DEM_LON0 = 120.39458333333333, DEM_LAT0 = 22.742638888888887, DEM_STEP = 1/3600, DEM_COLS = 70, DEM_ROWS = 56;
+var DEM = [967,960,856,729,662,616,564,534,535,577,571,530,535,538,538,538,551,556,556,565,590,590,609,684,683,658,657,726,771,862,957,1021,1012,1005,994,974,962,926,896,888,874,860,893,939,952,974,1037,1099,1167,1288,1372,1468,1599,1718,1685,1626,1615,1661,1706,1791,1803,1721,1622,1522,1391,1318,1275,1304,1362,1376,962,882,787,732,673,592,542,536,594,663,600,539,530,543,550,551,557,556,559,558,562,578,624,670,622,620,639,668,709,814,930,1043,1186,1183,1143,1113,1091,1060,1038,1017,965,920,900,929,964,1032,1127,1156,1241,1432,1547,1671,1682,1665,1608,1569,1634,1752,1795,1747,1684,1608,1550,1492,1392,1300,1269,1310,1351,1404,933,832,699,651,638,582,545,546,645,677,577,544,541,568,586,580,562,557,560,569,571,591,600,598,605,647,697,700,733,835,963,1137,1208,1184,1169,1182,1148,1148,1177,1134,1033,994,1000,1014,1037,1124,1231,1330,1463,1616,1671,1749,1674,1583,1545,1569,1695,1812,1782,1681,1591,1523,1478,1438,1368,1276,1253,1294,1348,1366,817,778,713,629,580,556,546,562,664,684,571,549,552,624,695,680,592,586,604,592,600,592,596,611,655,722,797,845,875,971,1096,1157,1139,1050,998,1014,992,1013,1100,1103,1072,1096,1159,1172,1166,1219,1344,1503,1638,1662,1590,1604,1565,1512,1503,1565,1656,1687,1641,1601,1562,1504,1430,1387,1335,1255,1223,1225,1251,1274,699,660,621,600,568,562,569,578,659,689,587,553,552,609,734,733,684,647,615,616,596,593,629,654,658,702,777,873,963,1102,1176,1113,1043,961,893,886,884,928,1024,1025,1081,1187,1248,1278,1311,1350,1484,1576,1661,1646,1537,1494,1474,1480,1511,1551,1587,1606,1524,1475,1486,1451,1392,1355,1329,1247,1197,1177,1236,1265,638,625,589,591,587,602,654,649,717,711,613,556,566,633,767,811,767,683,623,621,613,614,628,651,672,755,869,976,1056,1120,1069,982,929,914,869,838,854,905,962,991,1097,1230,1339,1400,1488,1526,1519,1530,1536,1500,1450,1445,1520,1597,1650,1638,1631,1577,1463,1375,1380,1384,1326,1309,1293,1215,1174,1184,1249,1252,649,625,636,613,588,641,718,727,733,694,607,561,566,663,806,854,798,704,655,629,643,691,669,626,658,759,894,957,985,1004,933,851,835,856,846,862,896,907,924,992,1123,1274,1410,1517,1602,1539,1497,1476,1444,1413,1425,1476,1591,1681,1681,1657,1639,1593,1485,1394,1359,1317,1267,1286,1306,1236,1169,1146,1191,1190,685,676,705,637,604,645,743,782,724,627,568,564,566,595,688,762,783,779,712,683,737,784,757,687,660,714,778,806,855,926,872,803,780,822,860,934,1027,1028,1022,1064,1163,1257,1408,1563,1624,1543,1465,1402,1378,1406,1493,1548,1596,1663,1623,1609,1609,1596,1586,1524,1458,1378,1289,1261,1259,1231,1171,1122,1144,1176,770,712,711,655,622,658,741,725,655,614,582,575,590,590,626,682,745,793,781,772,829,886,818,737,695,668,678,692,745,818,799,778,752,785,882,992,1102,1149,1150,1194,1284,1403,1490,1553,1570,1494,1418,1364,1369,1477,1590,1646,1634,1631,1606,1581,1543,1515,1516,1521,1488,1477,1445,1354,1242,1185,1137,1103,1161,1223,882,841,827,741,648,665,737,762,667,688,640,579,575,598,643,694,788,858,914,922,945,958,888,806,719,692,715,711,700,705,728,734,746,802,899,1035,1159,1162,1165,1240,1382,1528,1531,1509,1469,1424,1375,1342,1389,1535,1638,1614,1595,1576,1548,1499,1486,1489,1491,1456,1402,1419,1449,1408,1298,1222,1144,1095,1142,1184,1010,977,870,734,671,704,811,836,796,748,670,602,571,586,641,750,832,894,1002,1063,1072,1031,973,898,761,708,751,807,780,733,710,725,756,801,881,960,1029,1022,1049,1183,1403,1543,1507,1442,1381,1346,1324,1338,1446,1560,1571,1519,1485,1475,1477,1481,1473,1439,1404,1382,1333,1354,1364,1359,1262,1183,1122,1086,1124,1145,1119,1023,887,745,697,769,875,926,881,797,694,630,605,601,606,652,727,839,995,1050,1095,1071,1042,980,890,776,780,863,916,855,780,746,788,812,846,878,929,979,1048,1189,1383,1480,1436,1353,1321,1301,1313,1416,1536,1508,1448,1443,1448,1449,1437,1417,1383,1375,1377,1373,1337,1258,1294,1315,1222,1152,1100,1072,1092,1116,1143,1002,825,740,775,884,954,968,923,842,752,692,616,612,635,689,761,895,1026,1138,1191,1186,1112,1044,940,822,842,929,948,851,786,802,856,903,927,904,929,1016,1093,1252,1349,1353,1337,1301,1285,1281,1374,1505,1518,1379,1380,1411,1397,1364,1352,1362,1369,1377,1376,1370,1336,1222,1239,1262,1189,1121,1080,1069,1083,1110,1140,1030,898,881,929,978,938,837,808,786,739,675,623,622,686,789,855,932,1058,1208,1314,1302,1203,1082,885,826,871,965,957,844,804,841,928,1033,1084,1035,1019,1078,1220,1378,1380,1314,1276,1253,1264,1317,1462,1480,1372,1342,1342,1343,1347,1349,1359,1368,1371,1376,1374,1369,1327,1218,1140,1156,1154,1083,1055,1067,1117,1173,1149,1113,1077,1084,1085,1015,901,792,775,729,661,642,629,630,684,845,940,1025,1169,1295,1354,1327,1169,1019,890,881,934,1036,1014,891,865,914,1040,1140,1175,1132,1141,1218,1333,1413,1354,1287,1241,1232,1270,1383,1478,1390,1338,1340,1318,1306,1343,1361,1367,1364,1369,1368,1366,1362,1312,1276,1161,1092,1119,1082,1048,1071,1138,1177,1091,1097,1067,1042,1049,993,883,813,777,707,643,630,627,655,687,774,900,1056,1241,1359,1327,1333,1222,1077,947,956,1043,1098,1010,981,1034,1085,1149,1190,1172,1162,1185,1266,1373,1386,1307,1247,1223,1232,1312,1464,1522,1405,1336,1289,1212,1214,1263,1329,1357,1362,1363,1361,1364,1338,1290,1233,1142,1071,1064,1046,1028,1061,1092,1125,988,972,975,997,952,891,845,810,753,662,644,636,670,726,741,818,935,1137,1296,1339,1303,1320,1340,1265,1152,1086,1154,1189,1145,1124,1133,1160,1179,1184,1173,1150,1165,1253,1342,1332,1269,1221,1217,1245,1395,1497,1448,1350,1319,1242,1196,1190,1195,1257,1350,1360,1357,1357,1353,1324,1251,1162,1086,1049,1019,1023,1039,1111,1127,1113,951,998,1050,1019,917,861,822,814,769,709,672,682,732,798,838,899,1058,1244,1366,1376,1369,1339,1316,1324,1316,1297,1278,1218,1184,1152,1143,1141,1145,1142,1139,1143,1137,1203,1281,1278,1230,1191,1205,1293,1440,1536,1449,1325,1260,1231,1174,1180,1199,1295,1370,1365,1364,1361,1326,1280,1228,1116,1042,1000,1000,1035,1090,1166,1194,1177,967,1009,1107,1090,963,882,843,843,796,778,798,810,819,896,992,1029,1183,1331,1380,1337,1342,1336,1312,1260,1246,1242,1245,1254,1258,1221,1180,1142,1131,1118,1142,1126,1116,1138,1192,1209,1177,1169,1188,1305,1448,1546,1482,1374,1276,1178,1111,1177,1314,1423,1418,1355,1334,1327,1272,1212,1157,1084,1038,980,992,1041,1127,1205,1219,1149,937,1000,1101,1098,1001,938,911,876,836,820,820,832,900,1000,1152,1265,1356,1371,1331,1355,1379,1301,1285,1314,1277,1239,1207,1185,1181,1188,1215,1193,1134,1122,1125,1124,1116,1116,1160,1193,1171,1169,1187,1276,1409,1509,1523,1425,1290,1176,1121,1223,1364,1417,1354,1266,1254,1248,1198,1162,1111,1062,1020,976,1000,1039,1104,1178,1185,1110,904,921,976,1032,1044,1046,986,919,878,869,875,896,956,1102,1288,1387,1417,1365,1355,1393,1323,1291,1310,1311,1299,1307,1298,1274,1231,1161,1152,1167,1129,1116,1131,1142,1138,1122,1146,1149,1157,1171,1192,1249,1365,1414,1432,1430,1319,1181,1131,1207,1308,1349,1293,1202,1166,1153,1128,1097,1052,1034,1000,987,1008,1038,1071,1125,1162,1129,889,893,918,962,1018,1032,984,930,923,923,919,927,972,1124,1338,1413,1385,1386,1389,1339,1297,1361,1378,1370,1365,1319,1273,1259,1243,1255,1208,1186,1185,1179,1203,1208,1150,1102,1112,1126,1149,1158,1185,1265,1333,1326,1342,1373,1353,1242,1141,1135,1237,1309,1240,1134,1081,1101,1110,1034,985,961,944,953,998,1060,1116,1115,1111,1134,873,887,900,926,946,954,948,958,988,972,945,938,967,1150,1305,1370,1371,1380,1321,1311,1384,1382,1319,1302,1281,1273,1295,1295,1238,1249,1264,1297,1341,1324,1280,1186,1080,1083,1113,1112,1133,1161,1158,1234,1270,1245,1266,1332,1355,1240,1125,1102,1232,1280,1194,1095,1096,1140,1102,1019,964,930,927,950,993,1056,1128,1088,1043,1112,892,897,908,931,933,939,967,1020,1075,1116,1069,1033,1103,1288,1394,1375,1384,1334,1313,1378,1374,1347,1351,1310,1290,1284,1313,1301,1287,1333,1369,1385,1351,1323,1285,1194,1087,1085,1097,1100,1091,1109,1099,1131,1157,1150,1248,1322,1303,1216,1135,1134,1194,1191,1112,1052,1129,1137,1055,993,953,933,946,994,1048,1108,1117,1044,1035,1102,933,935,938,943,944,955,1034,1096,1113,1198,1294,1317,1388,1434,1395,1391,1350,1315,1370,1380,1363,1345,1281,1258,1256,1250,1230,1245,1295,1343,1371,1369,1307,1344,1336,1282,1200,1090,1073,1095,1091,1062,1034,1041,1070,1071,1150,1275,1253,1191,1114,1084,1114,1115,1068,1067,1099,1134,1108,1029,956,934,964,1044,1126,1111,1039,1029,1058,1050,959,951,949,949,955,962,1013,1108,1198,1283,1449,1497,1466,1419,1396,1341,1324,1367,1383,1380,1350,1312,1327,1359,1371,1369,1298,1214,1297,1327,1336,1370,1381,1367,1326,1341,1277,1147,1117,1124,1095,1053,1040,1030,1019,1048,1134,1194,1176,1081,1005,970,1012,1023,1047,1046,1051,1090,1096,1043,940,922,948,1011,1063,1046,1085,1102,1054,1027,1043,1016,957,960,978,1023,1101,1171,1304,1424,1522,1526,1474,1452,1374,1329,1384,1409,1384,1366,1343,1388,1412,1403,1403,1366,1308,1258,1282,1300,1334,1339,1359,1401,1348,1309,1316,1285,1249,1222,1145,1076,1055,1030,1005,985,1052,1094,1082,987,961,949,966,973,1024,1018,995,1034,1056,1039,939,915,931,996,1033,1008,1060,1094,1059,1063,1032,1044,1048,1067,1122,1220,1281,1335,1450,1553,1551,1524,1491,1476,1456,1430,1410,1420,1387,1320,1299,1366,1383,1354,1310,1313,1348,1323,1291,1351,1371,1322,1349,1378,1368,1354,1295,1255,1242,1253,1250,1219,1171,1090,1034,1025,1033,1023,1002,965,946,966,953,923,967,978,989,1044,1045,999,926,902,927,998,1014,997,1061,1060,1011,1065,1004,1015,1125,1253,1313,1371,1393,1438,1554,1583,1544,1511,1490,1457,1420,1438,1442,1396,1312,1224,1230,1323,1377,1349,1319,1376,1398,1333,1315,1368,1358,1332,1348,1380,1356,1317,1301,1304,1269,1240,1226,1185,1181,1192,1189,1185,1167,1177,1143,1088,990,948,921,916,925,937,996,1033,1027,958,898,907,918,981,1024,997,1039,1014,977,1055,1027,1050,1104,1208,1368,1394,1383,1393,1448,1459,1415,1397,1442,1471,1428,1419,1399,1318,1226,1159,1198,1274,1357,1415,1420,1450,1451,1404,1326,1378,1375,1392,1411,1387,1369,1377,1331,1294,1291,1280,1279,1233,1199,1184,1168,1170,1195,1197,1213,1152,1071,922,887,906,918,925,1008,1038,1035,964,904,911,917,990,1003,934,950,945,976,1091,1049,1087,1110,1190,1305,1359,1336,1312,1343,1306,1261,1289,1370,1400,1336,1278,1273,1247,1179,1142,1183,1269,1375,1415,1422,1419,1377,1352,1403,1418,1381,1390,1387,1338,1325,1360,1398,1438,1414,1382,1337,1255,1264,1272,1259,1258,1233,1209,1126,1067,1031,954,903,891,898,921,977,962,981,973,881,893,923,966,945,906,927,965,1049,1170,1058,1083,1107,1137,1151,1195,1225,1217,1251,1204,1204,1300,1346,1297,1223,1171,1154,1135,1112,1118,1166,1262,1415,1436,1429,1400,1418,1468,1480,1434,1369,1337,1355,1347,1292,1351,1417,1444,1415,1431,1469,1412,1327,1248,1213,1262,1217,1207,1117,1040,1072,1080,993,893,864,869,892,928,922,915,862,891,912,929,912,954,1019,1054,1105,1210,1083,1116,1152,1136,1133,1137,1137,1143,1145,1128,1205,1294,1259,1206,1127,1067,1064,1104,1147,1179,1203,1287,1455,1477,1490,1519,1539,1532,1551,1489,1371,1387,1429,1424,1387,1444,1528,1565,1522,1452,1410,1443,1437,1383,1269,1200,1194,1233,1214,1124,1128,1126,1045,920,856,856,867,910,909,897,886,891,914,914,899,915,1003,1045,1062,1091,1106,1145,1168,1155,1162,1153,1137,1116,1104,1080,1122,1207,1195,1112,1042,1044,1091,1123,1169,1216,1272,1372,1486,1514,1556,1591,1600,1570,1557,1517,1494,1509,1528,1540,1513,1519,1571,1590,1556,1529,1477,1395,1390,1372,1353,1313,1234,1158,1184,1220,1175,1078,1013,929,874,851,852,892,906,874,865,862,886,910,888,894,975,1021,1031,1018,1129,1167,1176,1146,1142,1141,1147,1123,1085,1073,1064,1079,1105,1064,1055,1126,1170,1125,1111,1165,1239,1324,1396,1421,1494,1660,1658,1578,1513,1476,1492,1499,1524,1524,1505,1515,1501,1529,1531,1506,1466,1446,1405,1376,1334,1330,1318,1252,1168,1179,1167,1119,1047,990,913,858,840,869,859,849,848,846,852,886,881,878,957,1003,1002,986,1159,1185,1177,1157,1140,1124,1117,1111,1101,1071,1032,1019,1007,1007,1063,1200,1253,1222,1139,1113,1171,1215,1260,1332,1423,1493,1480,1460,1469,1500,1539,1529,1554,1570,1581,1557,1534,1483,1444,1391,1350,1306,1310,1344,1367,1314,1261,1289,1238,1168,1169,1186,1095,1057,929,853,825,838,848,853,831,809,805,826,864,862,919,945,937,925,1105,1144,1177,1178,1182,1167,1149,1118,1098,1097,1059,1011,984,989,1039,1133,1206,1205,1164,1181,1209,1248,1302,1371,1447,1464,1463,1465,1466,1471,1533,1544,1526,1512,1514,1530,1585,1530,1468,1397,1333,1279,1202,1220,1267,1289,1312,1311,1265,1185,1165,1193,1160,1086,963,876,836,822,810,822,819,806,800,835,887,881,848,850,871,903,1011,1041,1132,1211,1217,1199,1184,1153,1135,1118,1078,1015,982,988,1007,1065,1116,1128,1171,1262,1339,1395,1425,1444,1484,1522,1503,1457,1461,1465,1494,1474,1450,1451,1502,1524,1539,1501,1466,1427,1350,1296,1254,1232,1254,1228,1282,1304,1256,1225,1185,1166,1133,1052,985,940,896,852,815,801,805,789,780,809,867,881,835,803,839,891,972,1030,1138,1249,1254,1207,1169,1126,1095,1104,1050,983,982,1008,1004,1003,1071,1103,1166,1297,1451,1501,1486,1478,1492,1509,1442,1437,1438,1439,1447,1446,1438,1427,1430,1456,1506,1521,1490,1459,1435,1410,1359,1320,1287,1305,1315,1301,1204,1122,1114,1113,1095,1015,1000,989,972,918,829,796,798,787,771,782,819,843,817,785,822,859,953,1062,1247,1356,1294,1182,1097,1091,1082,1042,981,976,983,1013,1042,1023,1026,1064,1166,1307,1403,1456,1480,1471,1490,1501,1429,1414,1413,1415,1420,1420,1414,1404,1398,1406,1422,1530,1541,1488,1459,1460,1450,1381,1374,1356,1302,1248,1120,1023,980,997,1016,975,964,974,1010,952,873,808,782,769,763,760,772,758,751,745,766,792,966,1104,1284,1296,1219,1137,1073,1032,1002,966,965,973,976,994,1018,1039,1005,1053,1162,1274,1311,1378,1461,1456,1465,1452,1388,1375,1383,1383,1391,1397,1383,1387,1384,1386,1388,1423,1483,1503,1458,1475,1492,1418,1352,1292,1237,1193,1089,998,959,948,950,960,1008,1004,995,1047,980,898,828,766,758,753,737,729,737,726,718,725,1038,1218,1275,1192,1090,1014,977,970,957,958,958,963,968,969,971,982,976,1032,1127,1195,1222,1334,1421,1410,1414,1456,1365,1348,1342,1357,1363,1363,1370,1364,1358,1357,1366,1382,1411,1503,1540,1516,1500,1490,1425,1351,1294,1227,1089,1013,1008,1020,1033,1020,998,984,992,1068,1043,954,841,759,752,744,734,726,723,728,728,723,1092,1215,1294,1194,1080,994,973,970,957,948,954,958,967,952,928,931,951,1009,1069,1104,1165,1248,1341,1388,1394,1465,1396,1328,1331,1327,1327,1340,1346,1343,1337,1330,1341,1360,1359,1387,1431,1479,1490,1474,1386,1333,1301,1257,1173,1134,1137,1139,1142,1125,1035,1010,1001,1043,1049,962,852,774,755,741,732,727,735,743,743,741,1153,1246,1293,1219,1151,1085,1004,989,965,942,944,932,936,925,898,892,925,1002,1058,1087,1129,1194,1264,1316,1396,1447,1407,1301,1308,1309,1326,1333,1333,1327,1316,1315,1312,1330,1325,1332,1344,1365,1362,1327,1320,1304,1259,1212,1132,1072,1051,1071,1054,1055,1019,1031,1071,1110,1085,957,845,794,780,762,738,738,743,748,747,759,1247,1273,1219,1163,1115,1044,968,953,919,907,923,925,926,884,882,943,973,1002,1030,1059,1056,1119,1188,1265,1283,1313,1380,1371,1372,1324,1284,1307,1314,1321,1287,1295,1308,1312,1310,1296,1282,1269,1233,1209,1234,1233,1182,1097,1033,983,964,951,966,971,974,972,972,963,904,857,819,796,777,760,775,815,783,754,762,837,1179,1137,1093,1092,1074,1010,909,864,851,855,898,914,890,878,912,951,949,972,1006,1046,1088,1176,1247,1270,1300,1321,1378,1344,1301,1278,1266,1261,1267,1267,1262,1296,1324,1325,1289,1270,1251,1247,1201,1196,1215,1144,1091,1034,981,960,955,949,938,928,919,906,890,871,830,809,806,791,775,792,898,1010,981,908,927,990,1094,993,972,1007,1043,1000,950,902,855,841,850,852,855,894,945,954,959,991,1047,1066,1102,1229,1319,1412,1513,1514,1490,1357,1244,1240,1234,1256,1260,1252,1247,1254,1260,1259,1252,1256,1227,1210,1175,1165,1159,1115,1074,1048,1027,967,957,965,937,934,916,885,839,849,850,820,800,797,806,844,957,1069,1119,1095,1059,1031,1113,982,916,923,954,911,849,817,842,847,851,839,855,889,905,922,939,994,1053,1098,1142,1261,1382,1503,1550,1594,1621,1488,1374,1341,1300,1204,1190,1208,1237,1248,1255,1235,1223,1222,1210,1197,1165,1138,1116,1102,1049,1051,1015,977,965,964,942,922,884,830,815,840,834,845,876,908,936,902,984,1080,1126,1141,1118,1075,1063,984,909,824,800,795,806,794,797,803,823,843,886,910,905,916,946,1046,1081,1104,1166,1321,1430,1454,1443,1469,1560,1504,1408,1377,1321,1253,1254,1211,1203,1207,1197,1170,1173,1170,1173,1182,1164,1124,1084,1047,1021,1018,1011,984,968,953,926,907,875,870,838,825,875,927,981,1047,1034,986,1043,1155,1174,1136,1143,1121,1035,944,871,789,815,859,894,859,816,872,916,871,886,921,930,914,938,1029,1065,1126,1249,1394,1451,1457,1441,1439,1527,1496,1416,1391,1348,1262,1249,1270,1255,1203,1115,1109,1143,1126,1133,1148,1130,1109,1050,1035,1016,1025,1010,970,966,924,869,871,903,930,934,950,1024,1079,1133,1136,1069,1022,1109,1232,1244,1164,1121,1071,993,888,806,826,904,990,961,885,868,933,930,886,888,902,944,1008,1047,1052,1075,1160,1320,1449,1495,1464,1494,1480,1516,1425,1400,1366,1299,1271,1236,1232,1222,1194,1196,1231,1177,1132,1106,1122,1084,1081,1067,1035,1030,1019,973,965,937,888,890,958,1003,995,933,987,1134,1236,1247,1185,1119,1042,1171,1247,1213,1140,1091,1055,965,862,801,872,964,1024,977,913,917,912,891,878,880,916,994,1095,1137,1128,1139,1225,1401,1474,1522,1504,1502,1493,1491,1403,1396,1347,1304,1281,1254,1224,1194,1139,1157,1206,1227,1190,1126,1100,1070,1072,1080,1059,1033,1002,948,923,892,943,1016,1075,1119,1092,1018,1046,1173,1271,1211,1146,1090,1070,1168,1240,1186,1133,1148,1132,973,878,758,814,932,986,982,1018,1018,936,892,883,886,938,1043,1136,1125,1113,1183,1294,1420,1463,1524,1520,1539,1490,1484,1452,1438,1371,1313,1271,1250,1242,1197,1146,1155,1180,1148,1124,1087,1095,1063,1063,1054,1046,1049,1026,956,903,944,1034,1111,1185,1191,1143,1087,1050,1137,1230,1181,1114,1081,1107,1188,1201,1153,1197,1218,1180,986,924,847,831,924,958,991,1035,998,922,887,870,906,977,1074,1108,1075,1103,1209,1343,1454,1495,1535,1536,1552,1505,1473,1439,1398,1352,1283,1259,1238,1213,1151,1126,1135,1140,1138,1110,1087,1092,1070,1051,1043,1035,1024,1018,965,961,1004,1094,1170,1236,1226,1170,1109,1075,1136,1182,1221,1205,1169,1189,1237,1191,1211,1289,1283,1209,980,956,898,842,830,868,926,989,952,908,877,878,934,997,1045,1032,1012,1110,1218,1331,1420,1466,1498,1528,1546,1496,1458,1428,1402,1321,1267,1248,1225,1175,1168,1143,1117,1113,1108,1112,1108,1102,1078,1051,1043,1038,1009,991,989,1048,1115,1188,1275,1361,1327,1236,1173,1112,1127,1184,1257,1304,1267,1283,1282,1225,1252,1321,1333,1247,903,848,792,791,780,779,851,910,888,846,845,867,900,929,946,951,1006,1108,1159,1245,1363,1405,1469,1530,1541,1490,1430,1392,1389,1299,1261,1241,1225,1246,1200,1140,1120,1116,1133,1144,1143,1112,1082,1054,1037,1033,1024,1014,1035,1102,1180,1266,1384,1457,1424,1344,1238,1137,1126,1185,1240,1331,1406,1428,1351,1266,1323,1401,1394,1284];
+
+var SCORE_OUT = [["1","520","5"],["2","440","4"],["3","410","4"],["4","340","4"],["5","610","5"],["6","460","4"],["7","400","4"],["8","180","3"],["9","150","3"],["前九洞","3,510","36"]];
+var SCORE_IN = [["10","450","4"],["11","360","4"],["12","170","3"],["13","320","4"],["14","640","5"],["15","460","4"],["16","180","3"],["17","600","5"],["18","340","4"],["後九洞","3,520","36"]];
+function fillTable(id, rows){
+  var h = "<tr><th>洞</th>" + rows.map(function(r){return "<th>"+r[0]+"</th>";}).join("") + "</tr>";
+  h += "<tr><th>藍梯（碼）</th>" + rows.map(function(r){return "<td>"+r[1]+"</td>";}).join("") + "</tr>";
+  h += "<tr><th>標準桿</th>" + rows.map(function(r){return "<td>"+r[2]+"</td>";}).join("") + "</tr>";
+  document.getElementById(id).innerHTML = h;
+}
+fillTable("scoreOut", SCORE_OUT); fillTable("scoreIn", SCORE_IN);
+
+function haversine(a, b){
+  var R = 6371008.8, rad = Math.PI/180;
+  var dLat = (b.lat-a.lat)*rad, dLng = (b.lng-a.lng)*rad;
+  var h = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2*R*Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function demElev(p){
+  var fi = (p.lng - DEM_LON0)/DEM_STEP, fj = (DEM_LAT0 - p.lat)/DEM_STEP;
+  fi = Math.max(0, Math.min(DEM_COLS-1.0001, fi)); fj = Math.max(0, Math.min(DEM_ROWS-1.0001, fj));
+  var i = Math.floor(fi), j = Math.floor(fj), tx = fi-i, ty = fj-j;
+  function v(jj, ii){ return DEM[jj*DEM_COLS+ii]/10; }
+  return v(j,i)*(1-tx)*(1-ty) + v(j,i+1)*tx*(1-ty) + v(j+1,i)*(1-tx)*ty + v(j+1,i+1)*tx*ty;
+}
+function lerp(a, b, t){ return {lat:a.lat+(b.lat-a.lat)*t, lng:a.lng+(b.lng-a.lng)*t}; }
+function sgn(x, d){ return (x>=0?"+":"−") + Math.abs(x).toFixed(d); }
+
+// ---- 地圖 ----
+var map = L.map("map", {zoomControl:true, maxZoom:19}).setView([22.73642, 120.403292], 16);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom:19, maxNativeZoom:19,
+  attribution:"衛星影像 © Esri, Maxar, Earthstar Geographics | 高度 © Open-Meteo / Copernicus"
+}).addTo(map);
+
+var st = {a:null, b:null, armed:"A", slopeOpen:false, manual:null, elevs:null, src:null, seq:0, result:null};
+var mkA=null, mkB=null, line=null, distLbl=null, blkMk=null, blkLbl=null, meMk=null;
+
+function icon(cls, txt){ return L.divIcon({className:"", html:'<div class="mk '+cls+'">'+txt+'</div>', iconSize:[34,34], iconAnchor:[17,17]}); }
+function toast(msg, ms){
+  var t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ t.style.display = "none"; }, ms || 3500);
+}
+
+function setPoint(which, ll){
+  var p = {lat:ll.lat, lng:ll.lng};
+  if (which === "A") st.a = p; else st.b = p;
+  syncMarkers();
+  update();
+}
+function mkMarker(which){
+  var m = L.marker(which==="A"?st.a:st.b, {icon:icon(which==="A"?"a":"b", which), draggable:true, autoPan:true, zIndexOffset:1000, title: which==="A"?"A 點（起始）":"B 點（目標）"});
+  m.on("drag", function(e){ var ll = e.target.getLatLng(); if (which==="A") st.a={lat:ll.lat,lng:ll.lng}; else st.b={lat:ll.lat,lng:ll.lng}; drawLine(); scheduleElev(250); });
+  m.on("dragend", function(e){ var ll = e.target.getLatLng(); if (which==="A") st.a={lat:ll.lat,lng:ll.lng}; else st.b={lat:ll.lat,lng:ll.lng}; update(); });
+  m.addTo(map);
+  return m;
+}
+function syncMarkers(){
+  if (st.a){ if (!mkA) mkA = mkMarker("A"); else mkA.setLatLng(st.a); } else if (mkA){ map.removeLayer(mkA); mkA=null; }
+  if (st.b){ if (!mkB) mkB = mkMarker("B"); else mkB.setLatLng(st.b); } else if (mkB){ map.removeLayer(mkB); mkB=null; }
+}
+function drawLine(){
+  if (st.a && st.b){
+    var blocked = st.result && st.result.blocked;
+    var opts = {color: blocked ? C.orange : "#ffffff", weight:3, dashArray: blocked ? "8 6" : null};
+    if (!line) line = L.polyline([st.a, st.b], opts).addTo(map); else { line.setLatLngs([st.a, st.b]); line.setStyle(opts); }
+    var mid = [(st.a.lat+st.b.lat)/2, (st.a.lng+st.b.lng)/2];
+    var txt = Math.round(haversine(st.a, st.b)) + " 公尺";
+    if (!distLbl) distLbl = L.tooltip({permanent:true, direction:"top", offset:[0,-6], className:"lbl", interactive:false}).setLatLng(mid).setContent(txt).addTo(map);
+    else { distLbl.setLatLng(mid); distLbl.setContent(txt); }
+  } else {
+    if (line){ map.removeLayer(line); line=null; }
+    if (distLbl){ map.removeLayer(distLbl); distLbl=null; }
+  }
+  drawBlock();
+}
+function drawBlock(){
+  var r = st.result;
+  if (r && r.blocked && st.a && st.b){
+    var t = r.worstK/(SAMPLES-1), p = lerp(st.a, st.b, t);
+    if (!blkMk) blkMk = L.marker(p, {icon:L.divIcon({className:"", html:'<div class="blk"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:500}).addTo(map);
+    else blkMk.setLatLng(p);
+    if (!blkLbl) blkLbl = L.tooltip({permanent:true, direction:"top", offset:[0,-8], className:"blktxt", interactive:false}).setLatLng(p).setContent("阻擋點").addTo(map);
+    else blkLbl.setLatLng(p);
+  } else {
+    if (blkMk){ map.removeLayer(blkMk); blkMk=null; }
+    if (blkLbl){ map.removeLayer(blkLbl); blkLbl=null; }
+  }
+}
+
+// 下方結果面板出現時地圖會變矮，重新計算尺寸並確保 A、B 都在可見範圍內
+function keepVisible(){
+  map.invalidateSize({animate:false});
+  var pts = [];
+  if (st.a) pts.push(st.a); if (st.b) pts.push(st.b);
+  if (!pts.length) return;
+  var size = map.getSize(), pad = 36, out = false;
+  pts.forEach(function(p){ var q = map.latLngToContainerPoint(p); if (q.x < pad || q.y < pad || q.x > size.x - pad || q.y > size.y - pad) out = true; });
+  if (!out) return;
+  if (pts.length === 2) map.fitBounds(L.latLngBounds(pts), {padding:[50,50], maxZoom: map.getZoom(), animate:false});
+  else map.panTo(pts[0], {animate:false});
+}
+if (typeof ResizeObserver !== "undefined") {
+  var lastH = 0;
+  new ResizeObserver(function(){ var h = document.getElementById("mapwrap").clientHeight; if (h !== lastH){ lastH = h; setTimeout(keepVisible, 0); } }).observe(document.getElementById("mapwrap"));
+}
+window.addEventListener("resize", function(){ setTimeout(keepVisible, 0); });
+
+map.on("click", function(e){
+  if (st.armed === "A"){ st.a = {lat:e.latlng.lat, lng:e.latlng.lng}; if (!st.b) st.armed = "B"; }
+  else { st.b = {lat:e.latlng.lat, lng:e.latlng.lng}; if (!st.a) st.armed = "A"; }
+  syncMarkers(); update();
+});
+
+document.getElementById("btnA").onclick = function(){ st.armed = "A"; render(); };
+document.getElementById("btnB").onclick = function(){ st.armed = "B"; render(); };
+document.getElementById("btnSlope").onclick = function(){ st.slopeOpen = !st.slopeOpen; render(); };
+document.getElementById("btnClear").onclick = function(){
+  st.a = null; st.b = null; st.armed = "A"; st.manual = null; st.elevs = null; st.result = null; st.seq++;
+  if (meMk){ map.removeLayer(meMk); meMk = null; }
+  syncMarkers(); drawLine(); render();
+};
+document.getElementById("btnLoc").onclick = function(){
+  if (!navigator.geolocation){ toast("這個瀏覽器不支援定位"); return; }
+  toast("定位中…", 8000);
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var p = {lat:pos.coords.latitude, lng:pos.coords.longitude};
+    st.a = p; if (!st.b) st.armed = "B";
+    if (meMk) map.removeLayer(meMk);
+    meMk = L.circle(p, {radius: pos.coords.accuracy || 10, color:"#60a5fa", weight:1, fillOpacity:0.15, interactive:false}).addTo(map);
+    map.setView(p, Math.max(map.getZoom(), 17));
+    syncMarkers(); update();
+    var far = haversine(p, {lat:22.73642, lng:120.403292}) > 3000;
+    toast("已把 A 點設在你的位置（誤差約 " + Math.round(pos.coords.accuracy||0) + " 公尺）" + (far ? "。你目前離觀音山球場較遠。" : ""));
+  }, function(err){
+    toast(err && err.code === 1 ? "無法定位：請允許這個網站使用定位" : "定位失敗，請稍後再試");
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:5000});
+};
+
+// ---- 高程 ----
+var elevTimer = null;
+function scheduleElev(ms){ clearTimeout(elevTimer); elevTimer = setTimeout(fetchElev, ms); }
+function samplePts(){
+  var pts = [];
+  for (var k=0;k<SAMPLES;k++) pts.push(lerp(st.a, st.b, k/(SAMPLES-1)));
+  return pts;
+}
+function fetchElev(){
+  if (!st.a || !st.b) return;
+  var seq = ++st.seq, pts = samplePts();
+  var url = "https://api.open-meteo.com/v1/elevation?latitude=" + pts.map(function(p){return p.lat.toFixed(6);}).join(",") +
+            "&longitude=" + pts.map(function(p){return p.lng.toFixed(6);}).join(",");
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 8000);
+  var done = function(elevs, src){
+    clearTimeout(to);
+    if (seq !== st.seq) return;
+    st.elevs = elevs; st.src = src; compute(); drawLine(); render();
+  };
+  var fb = function(){ done(pts.map(demElev), "fallback"); };
+  if (typeof fetch !== "function"){ fb(); return; }
+  fetch(url, ctrl ? {signal:ctrl.signal} : {}).then(function(r){
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function(j){
+    var e = j && j.elevation;
+    if (!Array.isArray(e) || e.length !== SAMPLES || e.some(function(x){return typeof x !== "number" || !isFinite(x);})) throw new Error("bad data");
+    done(e, "open-meteo");
+  }).catch(fb);
+}
+function update(){
+  st.result = null; st.elevs = null;
+  drawLine(); render();
+  if (st.a && st.b){ st.loading = true; scheduleElev(0); } else st.loading = false;
+}
+function compute(){
+  st.loading = false;
+  if (!st.a || !st.b || !st.elevs){ st.result = null; return; }
+  var e = st.elevs, distM = haversine(st.a, st.b), distYd = distM / M_PER_YD;
+  var eA = e[0], eB = e[SAMPLES-1], start = eA + EYE_H, prof = [];
+  for (var k=0;k<SAMPLES;k++){ var t = k/(SAMPLES-1); prof.push({d:distM*t, e:e[k], sight:start + (eB-start)*t}); }
+  var worst = -Infinity, worstK = -1;
+  for (k=1;k<SAMPLES-1;k++){ var over = prof[k].e - prof[k].sight; if (over > worst){ worst = over; worstK = k; } }
+  var blocked = worstK >= 0 && worst > 1.0, peakK = 0;
+  for (k=0;k<SAMPLES;k++) if (prof[k].e > prof[peakK].e) peakK = k;
+  var slopePct = distM > 0.5 ? ((eB-eA)/distM)*100 : 0;
+  st.result = {distM:distM, distYd:distYd, eA:eA, eB:eB, prof:prof, blocked:blocked, worst:worst, worstK:worstK, peakK:peakK, slopePct:slopePct};
+}
+
+// ---- 剖面圖 ----
+function profileSvg(r){
+  var prof = r.prof, blocked = r.blocked, worstK = r.worstK;
+  var W=640,H=220,L=44,R=12,T=16,B=30, total = prof[prof.length-1].d || 1, lo=Infinity, hi=-Infinity;
+  prof.forEach(function(p){ lo=Math.min(lo,p.e,p.sight); hi=Math.max(hi,p.e,p.sight); });
+  lo -= 2; hi += 3;
+  if (hi-lo < 8){ var m=(hi+lo)/2; lo=m-4; hi=m+4; }
+  var X = function(d){ return L + (d/total)*(W-L-R); }, Y = function(e){ return T + ((hi-e)/(hi-lo))*(H-T-B); }, base = H-B;
+  var f = function(n){ return n.toFixed(1); };
+  var terrain = prof.map(function(p,i){ return (i===0?"M":"L")+f(X(p.d))+","+f(Y(p.e)); }).join(" ");
+  var area = terrain + " L"+f(X(total))+","+base+" L"+f(X(0))+","+base+" Z";
+  var sight = "M"+f(X(0))+","+f(Y(prof[0].sight))+" L"+f(X(total))+","+f(Y(prof[prof.length-1].sight));
+  var over = [], seg = [];
+  for (var k=0;k<prof.length;k++){
+    var p = prof[k];
+    if (p.e > p.sight && k>0 && k<prof.length-1) seg.push(f(X(p.d))+","+f(Y(p.e)));
+    else if (seg.length){ over.push(seg.join(" ")); seg = []; }
+  }
+  if (seg.length) over.push(seg.join(" "));
+  var s = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;background:#0b1220;border-radius:12px" role="img" aria-label="A 到 B 的地形剖面圖">';
+  [lo+1,(lo+hi)/2,hi-1].forEach(function(e){
+    s += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+f(Y(e))+'" y2="'+f(Y(e))+'" stroke="#243252"/>';
+    s += '<text x="'+(L-6)+'" y="'+f(Y(e)+4)+'" text-anchor="end" fill="#9aa7c2" font-size="11">'+Math.round(e)+'</text>';
+  });
+  s += '<path d="'+area+'" fill="#3b82f655"/><path d="'+terrain+'" fill="none" stroke="#60a5fa" stroke-width="2.5"/>';
+  if (blocked) over.forEach(function(o){ s += '<polyline points="'+o+'" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round"/>'; });
+  s += '<path d="'+sight+'" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="6 5"/>';
+  if (blocked) s += '<circle cx="'+f(X(prof[worstK].d))+'" cy="'+f(Y(prof[worstK].e))+'" r="5" fill="#fb923c" stroke="#0b1220" stroke-width="2"/><text x="'+f(X(prof[worstK].d))+'" y="'+f(Y(prof[worstK].e)-10)+'" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="700">阻擋</text>';
+  s += '<circle cx="'+f(X(0))+'" cy="'+f(Y(prof[0].e))+'" r="5" fill="#22c55e"/><circle cx="'+f(X(total))+'" cy="'+f(Y(prof[prof.length-1].e))+'" r="5" fill="#ef4444"/>';
+  s += '<text x="'+f(X(0)+4)+'" y="'+f(Y(prof[0].e)-10)+'" fill="#22c55e" font-size="12" font-weight="700">A</text>';
+  s += '<text x="'+f(X(total)-4)+'" y="'+f(Y(prof[prof.length-1].e)-10)+'" text-anchor="end" fill="#ef4444" font-size="12" font-weight="700">B</text>';
+  var useYd = total / M_PER_YD;
+  [0,0.25,0.5,0.75,1].forEach(function(t,i,arr){
+    s += '<text x="'+f(X(total*t))+'" y="'+(H-10)+'" text-anchor="'+(i===0?"start":i===arr.length-1?"end":"middle")+'" fill="#9aa7c2" font-size="11">'+Math.round(useYd*t)+' 碼</text>';
+  });
+  s += '<text x="'+L+'" y="12" fill="#9aa7c2" font-size="10">高度（公尺）</text>';
+  s += '<line x1="'+(W-230)+'" x2="'+(W-206)+'" y1="12" y2="12" stroke="#60a5fa" stroke-width="3"/><text x="'+(W-202)+'" y="16" fill="#cbd5e1" font-size="11">地形</text>';
+  s += '<line x1="'+(W-160)+'" x2="'+(W-136)+'" y1="12" y2="12" stroke="#facc15" stroke-width="2" stroke-dasharray="5 4"/><text x="'+(W-132)+'" y="16" fill="#cbd5e1" font-size="11">直線視線</text>';
+  s += '<line x1="'+(W-70)+'" x2="'+(W-46)+'" y1="12" y2="12" stroke="#fb923c" stroke-width="4"/><text x="'+(W-42)+'" y="16" fill="#cbd5e1" font-size="11">阻擋</text>';
+  return s + '</svg>';
+}
+
+// ---- 畫面 ----
+function render(){
+  var a = st.a, b = st.b, r = st.result;
+  document.getElementById("btnA").className = st.armed === "A" ? "on-a" : "";
+  document.getElementById("btnB").className = st.armed === "B" ? "on-b" : "";
+  document.getElementById("btnSlope").className = st.slopeOpen ? "on-s" : "";
+  var hint;
+  if (!a && !b) hint = "點地圖設定 A 點（起始），再點一次設定 B 點（目標）。可拖曳標記微調。";
+  else if (st.armed === "A") hint = "下一次點地圖會設定 A 點（起始）。";
+  else if (!b) hint = "再點地圖設定 B 點（目標）。";
+  else hint = "下一次點地圖會設定 B 點（目標）。";
+  document.getElementById("hint").textContent = hint;
+  document.getElementById("slopeHint").style.display = (st.slopeOpen && !(a && b)) ? "block" : "none";
+  var el = document.getElementById("result");
+  if (!(a && b)){ el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "block";
+  var distM = haversine(a, b), distYd = distM / M_PER_YD;
+  var h = '<div class="row"><div class="side"><div class="circ" style="background:var(--green)">A</div><div class="sub" style="margin-top:4px">起始</div></div>' +
+    '<div class="mid"><div><span class="big" id="distM">'+Math.round(distM)+'</span><span class="unit">公尺</span></div>' +
+    '<div class="yd" id="distYd">'+Math.round(distYd)+' <span style="font-size:14px;color:var(--sub)">碼</span></div><div class="sub">地圖水平距離</div></div>' +
+    '<div class="side"><div class="circ" style="background:var(--red)">B</div><div class="sub" style="margin-top:4px">目標</div></div></div>';
+  if (!r){
+    h += '<div class="sub" style="text-align:center;margin-top:12px">正在取得高度資料…</div>';
+    el.innerHTML = h; return;
+  }
+  var dh = r.eB - r.eA;
+  h += '<div class="cards">' +
+    '<div class="card"><div class="sub">A 點高度</div><div class="v" id="eA">'+r.eA.toFixed(1)+' <span class="sub">公尺</span></div></div>' +
+    '<div class="card"><div class="sub">B 點高度</div><div class="v" id="eB">'+r.eB.toFixed(1)+' <span class="sub">公尺</span></div></div>' +
+    '<div class="card"><div class="sub">高低差</div><div class="v" id="dh" style="color:'+(dh>=0?C.orange:C.blue)+'">'+(dh>=0?"+":"−")+Math.abs(dh).toFixed(1)+' <span style="font-size:12px">公尺</span></div>' +
+    '<div class="sub" id="slopeTxt">'+(Math.abs(dh) < 0.5 ? "大致平坦" : dh > 0 ? "上坡" : "下坡")+' · 坡度 '+sgn(r.slopePct,1)+'%</div></div></div>';
+
+  if (st.slopeOpen){
+    var slope = st.manual !== null ? st.manual : r.slopePct;
+    var adjYd = slope >= 0 ? (distYd*slope)/100 : (distYd*slope*0.8)/100;
+    var yd = Math.max(0, distYd + adjYd);
+    h += '<div class="slope" id="slopePanel"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700">坡度設定</div>' +
+      '<div style="color:var(--orange);font-weight:800;font-size:20px">'+sgn(slope,0)+'% <span class="sub">'+(slope>0.5?"陡上坡":slope<-0.5?"陡下坡":"平地")+'</span></div></div>' +
+      '<div class="sub" style="margin:4px 0 8px">'+(st.manual===null?"目前使用地圖高程算出的坡度。":"目前使用手動坡度，不採用地圖高程。")+'</div>' +
+      '<input type="range" id="slopeRange" min="-30" max="30" step="1" value="'+Math.round(slope)+'" aria-label="手動坡度">' +
+      '<div style="display:flex;justify-content:space-between" class="sub" style2=""><span>−30% 陡下坡</span><span>平地</span><span>+30% 陡上坡</span></div>' +
+      '<div class="two"><div><div class="sub">地圖水平距離</div><div class="n">'+Math.round(distYd)+'</div><div class="sub">碼 / '+Math.round(distM)+'m</div></div>' +
+      '<div style="border:2px solid #facc1588"><div class="sub" style="color:var(--yellow)">建議出桿距離</div><div class="n" id="playsYd" style="color:var(--yellow)">'+Math.round(yd)+'</div><div class="sub">'+Math.round(yd*M_PER_YD)+'m</div></div></div>' +
+      '<div style="text-align:center;margin-top:10px;font-weight:700;color:'+(adjYd>=0?C.orange:C.blue)+'">' +
+      (Math.abs(adjYd) < 0.5 ? "平地，建議出桿距離等於水平距離" : adjYd > 0 ? "↑ 需多打 "+Math.round(adjYd)+" 碼（上坡加距）" : "↓ 可少打 "+Math.round(-adjYd)+" 碼（下坡減距）") + '</div>' +
+      '<div class="sub" style="margin-top:8px">坡度原則：上坡每 1% 坡度約需多打 1 碼（每 100 碼）；下坡每 1% 坡度約可少打 0.8 碼。實際依球速與桿頭角度而異。</div>' +
+      (st.manual !== null ? '<button class="ghost" id="slopeReset">改回地圖坡度（'+sgn(r.slopePct,1)+'%）</button>' : '') +
+      '</div>';
+  }
+
+  h += '<div class="profbox"><div style="font-weight:700;margin-bottom:6px">A → B 地形剖面</div>' + profileSvg(r);
+  if (r.blocked){
+    var w = r.prof[r.worstK];
+    h += '<div class="verdict" id="verdict" style="background:#fb923c22;border:1px solid var(--orange)"><div style="font-weight:800;color:var(--orange)">⚠ 中間有山／地形阻擋</div>' +
+      '<div style="font-size:13px;margin-top:2px">阻擋最明顯處距 A 點約 '+Math.round(w.d)+' 公尺（'+Math.round(w.d/M_PER_YD)+' 碼），地面高度約 '+w.e.toFixed(1)+' 公尺，比 A 到 B 的直線視線高出約 '+r.worst.toFixed(1)+' 公尺。</div></div>';
+  } else {
+    var pk = r.prof[r.peakK];
+    h += '<div class="verdict" id="verdict" style="background:#22c55e22;border:1px solid var(--green)"><div style="font-weight:800;color:var(--green)">✓ 視線暢通</div>' +
+      '<div style="font-size:13px;margin-top:2px">沿線地形沒有高過 A 到 B 的直線視線（A 點以離地 1.5 公尺起算）。沿線最高處距 A 點約 '+Math.round(pk.d)+' 公尺，高度約 '+pk.e.toFixed(1)+' 公尺。</div></div>';
+  }
+  h += '<div class="sub" style="font-size:11px;margin-top:6px" id="elevSrc">高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。' +
+    (st.src === "fallback" ? '<br>目前無法連線 Open-Meteo，改用內建的 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : ' 來源：Open-Meteo。') + '</div></div>';
+  el.innerHTML = h;
+
+  var rg = document.getElementById("slopeRange");
+  if (rg){
+    rg.oninput = function(ev){ st.manual = Number(ev.target.value); render(); };
+  }
+  var rs = document.getElementById("slopeReset");
+  if (rs) rs.onclick = function(){ st.manual = null; render(); };
+}
+
+// 測試用
+window.__golf = { state: st, map: map };
+
+render();
+})();
+</script>
+</body>
+</html>

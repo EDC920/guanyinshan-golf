@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
-<title>觀音山球場 AB 測距</title>
+<title>高爾夫 AB 測距</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -19,9 +19,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-famil
 .leaflet-control-attribution{background:#00000088!important;color:#ffffffcc!important;font-size:10px}
 .leaflet-control-attribution a{color:#cbd5e1!important}
 .leaflet-bar a{background:#0b1220dd!important;color:var(--text)!important;border-color:var(--border)!important}
-.hdr{position:absolute;left:8px;top:8px;z-index:1000;background:#111a2ecc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:14px;padding:8px 12px;pointer-events:none;max-width:calc(100% - 70px)}
-.hdr .t{font-size:16px;font-weight:700}
-.hdr .s{font-size:11px;color:var(--sub)}
+.hdr{position:absolute;left:8px;top:8px;z-index:1000;background:#111a2ecc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:14px;padding:7px 10px;pointer-events:none;max-width:calc(100% - 56px)}
+.hdr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hdr .t{font-size:15px;font-weight:700;line-height:1.2}
+.hdr .s{font-size:11px;color:var(--sub);margin-top:2px}
+.csw{display:inline-flex;gap:3px;background:#0b1220cc;border:1px solid var(--border);border-radius:10px;padding:2px;pointer-events:auto}
+.csw button{border:none;background:transparent;color:var(--sub);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;cursor:pointer;line-height:1.3}
+.csw button.on{background:var(--blue);color:#0b1220}
 .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:1000;background:#0b1220dd;border:1px solid var(--border);border-radius:12px;padding:6px 12px;font-size:13px;max-width:90%;text-align:center;display:none}
 .mk{width:34px;height:34px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #000a}
 .mk.a{background:var(--green)}.mk.b{background:var(--red)}
@@ -133,7 +137,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 <div id="app">
   <div id="mapwrap">
     <div id="map"></div>
-    <div class="hdr"><div class="t">觀音山高爾夫球場</div><div class="s">高雄市大樹區三和路140號 · AB 兩點測距</div></div>
+    <div class="hdr"><div class="hdr-top"><div class="t" id="courseTitle">觀音山高爾夫球場</div><div class="csw" id="courseSwitch" role="tablist" aria-label="選擇球場"><button type="button" data-course="guanyinshan" class="on" role="tab" aria-selected="true">觀音山</button><button type="button" data-course="cck" role="tab" aria-selected="false">清泉崗</button></div></div><div class="s" id="courseAddr">高雄市大樹區三和路140號 · AB 兩點測距</div></div>
     <div class="toast" id="toast"></div>
   </div>
   <div id="bottom">
@@ -174,11 +178,11 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 
     <div class="hint" id="slopeHint" style="display:none">先在地圖上設定 A、B 兩點，就會顯示坡度與建議出桿距離。</div>
 
-    <details>
-      <summary>各洞資料（藍梯）</summary>
+    <details id="scoreDetails">
+      <summary id="scoreTitle">各洞資料（藍梯）</summary>
       <table id="scoreOut"></table>
       <table id="scoreIn"></table>
-      <div class="note">全場 18 洞，標準桿 72，藍梯全長 7,030 碼。來源：公開的觀音山高爾夫俱樂部球洞資料。查不到各洞發球台與果嶺的可靠座標，所以沒有做逐洞導航，請直接在地圖上自由測距。</div>
+      <div class="note" id="scoreNote"></div>
     </details>
     <details>
       <summary>使用說明與限制</summary>
@@ -197,22 +201,64 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 "use strict";
 var M_PER_YD = 0.9144, EYE_H = 1.5, SAMPLES = 81;
 var C = {green:"#22c55e",red:"#ef4444",yellow:"#facc15",orange:"#fb923c",blue:"#60a5fa",sub:"#9aa7c2",border:"#243252"};
-// 球場 20 公尺裸地 DTM（TWD97 TM2 121° 分帶，單位 0.1 公尺，來源：內政部 2026 年版 20m DTM）
-var DTM_URL = "data/dtm-guanyinshan.json";
-var activeDtm = null, dtmPromise = null;
+// 球場設定與 20 公尺裸地 DTM（TWD97 TM2 121° 分帶，單位 0.1 公尺，來源：內政部 2026 年版 20m DTM）
+var COURSE_KEY = "golf-ab-selected-course";
+var COURSES = {
+  guanyinshan: {
+    id: "guanyinshan",
+    short: "觀音山",
+    name: "觀音山高爾夫球場",
+    address: "高雄市大樹區三和路140號",
+    center: [22.73642, 120.403292],
+    zoom: 16,
+    dtmUrl: "data/dtm-guanyinshan.json",
+    scoreTitle: "各洞資料（藍梯）",
+    teeLabel: "藍梯（碼）",
+    scoreOut: [["1","520","5"],["2","440","4"],["3","410","4"],["4","340","4"],["5","610","5"],["6","460","4"],["7","400","4"],["8","180","3"],["9","150","3"],["前九洞","3,510","36"]],
+    scoreIn: [["10","450","4"],["11","360","4"],["12","170","3"],["13","320","4"],["14","640","5"],["15","460","4"],["16","180","3"],["17","600","5"],["18","340","4"],["後九洞","3,520","36"]],
+    scoreNote: "全場 18 洞，標準桿 72，藍梯全長 7,030 碼。來源：公開的觀音山高爾夫俱樂部球洞資料。查不到各洞發球台與果嶺的可靠座標，所以沒有做逐洞導航，請直接在地圖上自由測距。"
+  },
+  cck: {
+    id: "cck",
+    short: "清泉崗",
+    name: "清泉崗高爾夫球場",
+    address: "臺中市清水區和睦路二段305號",
+    center: [24.287083, 120.621563],
+    zoom: 15,
+    dtmUrl: "data/dtm-cck.json",
+    scoreTitle: "各洞資料（白梯）",
+    teeLabel: "白梯（碼）",
+    scoreOut: [["1","355","4"],["2","447","4"],["3","434","4"],["4","229","3"],["5","429","4"],["6","335","4"],["7","530","5"],["8","409","4"],["9","335","4"],["前九洞","3,503","36"]],
+    scoreIn: [["10","450","4"],["11","225","3"],["12","390","4"],["13","480","5"],["14","430","4"],["15","435","4"],["16","535","5"],["17","185","3"],["18","435","4"],["後九洞","3,565","36"]],
+    scoreNote: "全場 18 洞，標準桿 72，白梯全長 7,068 碼（公開資料未提供藍梯各洞碼數，改採用白梯資料）。來源：環球高爾夫（golf.tw）公開球洞資料；地址與位置核對自交通部觀光署。查不到各洞發球台與果嶺的可靠座標，請直接在地圖上自由測距。"
+  }
+};
+function initialCourseId(){
+  try{
+    var q = new URLSearchParams(window.location.search).get("course");
+    if (q && COURSES[q]) return q;
+  }catch(e){}
+  try{
+    var s = window.localStorage.getItem(COURSE_KEY);
+    if (s && COURSES[s]) return s;
+  }catch(e){}
+  return "guanyinshan";
+}
+var activeCourse = COURSES[initialCourseId()];
+var dtmCache = {}, dtmPending = {};
 function loadDtm(url){
-  if (activeDtm && activeDtm._url === url) return Promise.resolve(activeDtm);
-  if (dtmPromise && dtmPromise._url === url) return dtmPromise;
+  if (dtmCache[url]) return Promise.resolve(dtmCache[url]);
+  if (dtmPending[url]) return dtmPending[url];
   var p = fetch(url).then(function(r){
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }).then(function(j){
-    j._url = url; activeDtm = j; return j;
-  }).catch(function(){ return null; });
-  p._url = url; dtmPromise = p;
+    j._url = url; dtmCache[url] = j; return j;
+  }).catch(function(){ delete dtmPending[url]; return null; });
+  dtmPending[url] = p;
   return p;
 }
-loadDtm(DTM_URL);
+loadDtm(activeCourse.dtmUrl);
 
 function llToTwd97(latDeg, lonDeg){
   var A = 6378137.0, F = 1 / 298.257222101, B = A * (1 - F);
@@ -233,15 +279,26 @@ function llToTwd97(latDeg, lonDeg){
   return [x, y];
 }
 
-var SCORE_OUT = [["1","520","5"],["2","440","4"],["3","410","4"],["4","340","4"],["5","610","5"],["6","460","4"],["7","400","4"],["8","180","3"],["9","150","3"],["前九洞","3,510","36"]];
-var SCORE_IN = [["10","450","4"],["11","360","4"],["12","170","3"],["13","320","4"],["14","640","5"],["15","460","4"],["16","180","3"],["17","600","5"],["18","340","4"],["後九洞","3,520","36"]];
-function fillTable(id, rows){
+function fillTable(id, rows, teeLabel){
   var h = "<tr><th>洞</th>" + rows.map(function(r){return "<th>"+r[0]+"</th>";}).join("") + "</tr>";
-  h += "<tr><th>藍梯（碼）</th>" + rows.map(function(r){return "<td>"+r[1]+"</td>";}).join("") + "</tr>";
+  h += "<tr><th>" + teeLabel + "</th>" + rows.map(function(r){return "<td>"+r[1]+"</td>";}).join("") + "</tr>";
   h += "<tr><th>標準桿</th>" + rows.map(function(r){return "<td>"+r[2]+"</td>";}).join("") + "</tr>";
   document.getElementById(id).innerHTML = h;
 }
-fillTable("scoreOut", SCORE_OUT); fillTable("scoreIn", SCORE_IN);
+function renderCourseChrome(){
+  document.getElementById("courseTitle").textContent = activeCourse.name;
+  document.getElementById("courseAddr").textContent = activeCourse.address + " · AB 兩點測距";
+  document.getElementById("scoreTitle").textContent = activeCourse.scoreTitle;
+  document.getElementById("scoreNote").textContent = activeCourse.scoreNote;
+  fillTable("scoreOut", activeCourse.scoreOut, activeCourse.teeLabel);
+  fillTable("scoreIn", activeCourse.scoreIn, activeCourse.teeLabel);
+  document.querySelectorAll("#courseSwitch [data-course]").forEach(function(btn){
+    var on = btn.dataset.course === activeCourse.id;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+}
+renderCourseChrome();
 
 function haversine(a, b){
   var R = 6371008.8, rad = Math.PI/180;
@@ -256,7 +313,7 @@ function dtmInBounds(dtm, p){
          en[1] >= dtm.n0 && en[1] <= dtm.n0 + (dtm.rows - 1) * dtm.step;
 }
 function demElev(p, dtm){
-  var d = dtm || activeDtm;
+  var d = dtm || dtmCache[activeCourse.dtmUrl];
   if (!d) return 0;
   var en = llToTwd97(p.lat, p.lng);
   var fi = (en[0] - d.e0) / d.step, fj = (en[1] - d.n0) / d.step;
@@ -269,7 +326,7 @@ function lerp(a, b, t){ return {lat:a.lat+(b.lat-a.lat)*t, lng:a.lng+(b.lng-a.ln
 function sgn(x, d){ return (x>=0?"+":"−") + Math.abs(x).toFixed(d); }
 
 // ---- 地圖 ----
-var map = L.map("map", {zoomControl:true, maxZoom:19}).setView([22.73642, 120.403292], 16);
+var map = L.map("map", {zoomControl:true, maxZoom:19}).setView(activeCourse.center, activeCourse.zoom);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
   maxZoom:19, maxNativeZoom:19,
   attribution:"衛星影像 © Esri, Maxar, Earthstar Geographics | 高度 © <a href=\"https://data.gov.tw/dataset/178729\" target=\"_blank\" rel=\"noopener\">內政部 20m DTM</a> / <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener\">Open-Meteo</a>"
@@ -403,8 +460,8 @@ document.getElementById("btnLoc").onclick = function(){
     meMk = L.circle(p, {radius: pos.coords.accuracy || 10, color:"#60a5fa", weight:1, fillOpacity:0.15, interactive:false}).addTo(map);
     map.setView(p, Math.max(map.getZoom(), 17));
     syncMarkers(); update();
-    var far = haversine(p, {lat:22.73642, lng:120.403292}) > 3000;
-    toast("已把 A 點設在你的位置（誤差約 " + Math.round(pos.coords.accuracy||0) + " 公尺）" + (far ? "。你目前離觀音山球場較遠。" : ""));
+    var far = haversine(p, {lat:activeCourse.center[0], lng:activeCourse.center[1]}) > 3000;
+    toast("已把 A 點設在你的位置（誤差約 " + Math.round(pos.coords.accuracy||0) + " 公尺）" + (far ? "。你目前離" + activeCourse.short + "球場較遠。" : ""));
   }, function(err){
     toast(err && err.code === 1 ? "無法定位：請允許這個網站使用定位" : "定位失敗，請稍後再試");
   }, {enableHighAccuracy:true, timeout:15000, maximumAge:5000});
@@ -421,7 +478,7 @@ function samplePts(){
 function fetchElev(){
   if (!st.a || !st.b) return;
   var seq = ++st.seq, pts = samplePts();
-  loadDtm(DTM_URL).then(function(dtm){
+  loadDtm(activeCourse.dtmUrl).then(function(dtm){
     if (seq !== st.seq) return;
     var inCourseArea = !!dtm && pts.every(function(p){ return dtmInBounds(dtm, p); });
     var done = function(elevs, src){
@@ -810,7 +867,35 @@ document.getElementById("clubReset").onclick=function(){ clubs=defaultClubs(); s
 syncFeatUI(); renderClubList();
 
 // 測試用
-window.__golf = { state: st, map: map, rings: ringGroup, clubs: function(){ return clubs; }, feat: function(){ return feat; } };
+function selectCourse(id, opts){
+  if (!COURSES[id]) return;
+  var changed = activeCourse.id !== id;
+  activeCourse = COURSES[id];
+  try{ window.localStorage.setItem(COURSE_KEY, id); }catch(e){}
+  try{
+    var u = new URL(window.location.href);
+    if (id === "guanyinshan") u.searchParams.delete("course"); else u.searchParams.set("course", id);
+    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+  }catch(e){}
+  renderCourseChrome();
+  loadDtm(activeCourse.dtmUrl);
+  if (changed){
+    st.a = null; st.b = null; st.armed = "A"; st.manual = null; st.elevs = null; st.result = null; st.seq++;
+    if (meMk){ map.removeLayer(meMk); meMk = null; }
+    syncMarkers(); drawLine(); drawRings(); render();
+    map.setView(activeCourse.center, activeCourse.zoom, {animate: !(opts && opts.noAnimate)});
+    if (window.__wxSetCoords) window.__wxSetCoords(activeCourse.center[0], activeCourse.center[1]);
+  }
+}
+var cswEl = document.getElementById("courseSwitch");
+if (cswEl){
+  L.DomEvent.disableClickPropagation(cswEl);
+  L.DomEvent.disableScrollPropagation(cswEl);
+  cswEl.querySelectorAll("[data-course]").forEach(function(btn){
+    btn.onclick = function(){ selectCourse(btn.dataset.course); };
+  });
+}
+window.__golf = { state: st, map: map, rings: ringGroup, clubs: function(){ return clubs; }, feat: function(){ return feat; }, course: function(){ return activeCourse; }, selectCourse: selectCourse };
 
 
 render();
@@ -820,9 +905,13 @@ render();
 (function(){
 "use strict";
 var panel=document.getElementById("weather"), body=document.getElementById("wxBody"), summary=document.getElementById("wxSummary");
-var URL_WX="https://api.open-meteo.com/v1/forecast?latitude=22.73642&longitude=120.403292"+
- "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m"+
- "&hourly=precipitation_probability,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FTaipei&forecast_hours=6";
+function buildWxUrl(lat, lng){
+ return "https://api.open-meteo.com/v1/forecast?latitude="+lat.toFixed(6)+"&longitude="+lng.toFixed(6)+
+  "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m"+
+  "&hourly=precipitation_probability,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FTaipei&forecast_hours=6";
+}
+var initC = window.__golf && window.__golf.course ? window.__golf.course().center : [22.73642, 120.403292];
+var URL_WX = buildWxUrl(initC[0], initC[1]);
 var WMO={
  0:["晴","☀️"],1:["大致晴朗","🌤️"],2:["局部多雲","⛅"],3:["陰天","☁️"],
  45:["霧","🌫️"],48:["霧凇","🌫️"],
@@ -940,6 +1029,13 @@ function setEnabled(on){
  if(!lastData && !busy) load(); else draw();
 }
 window.__wxSync=setEnabled;
+window.__wxSetCoords=function(lat, lng){
+ URL_WX=buildWxUrl(lat, lng);
+ lastData=null;
+ if(activeCtrl){try{activeCtrl.abort();}catch(e){} activeCtrl=null;}
+ busy=false;
+ if(enabled){ panel.dataset.state="loading"; load(); }
+};
 setEnabled(!!(window.__golf && window.__golf.feat && window.__golf.feat().weather));
 })();
 </script>

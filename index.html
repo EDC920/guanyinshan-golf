@@ -145,17 +145,18 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <button id="btnClear">✕<br>清除</button>
     </div>
     <div class="hint" id="hint"></div>
-    <details id="weather" data-state="loading" open>
+    <details id="weather" data-state="idle" style="display:none">
       <summary>球場天氣 <span id="wxSummary">· 載入中…</span></summary>
       <div id="wxBody" aria-live="polite"></div>
     </details>
 
     <div class="panel" id="result" style="display:none"></div>
     <details id="featPanel">
-      <summary>選桿建議與距離圈 <span id="featSummary"></span></summary>
+      <summary>功能設定（選桿・距離圈・天氣） <span id="featSummary"></span></summary>
       <label class="sw"><span>個人球桿選桿建議<small>依建議出桿距離推薦最接近的球桿</small></span><input type="checkbox" id="swClub" role="switch"></label>
       <label class="sw"><span>距離圈<small>以 A 點為圓心畫出同心距離圈</small></span><input type="checkbox" id="swRings" role="switch"></label>
       <label class="sw" id="swRingClubsRow"><span>距離圈改用我的球桿距離<small>每個圈標示球桿名稱與距離</small></span><input type="checkbox" id="swRingClubs" role="switch"></label>
+      <label class="sw"><span>球場天氣與風向<small>顯示溫度、風向與風速（僅供參考，不計入距離）</small></span><input type="checkbox" id="swWeather" role="switch"></label>
       <div class="club-edit">
         <div class="ttl">我的球桿（平均飛行距離，單位：碼）</div>
         <div class="note" id="clubDefaultNote" style="margin-top:4px"></div>
@@ -183,7 +184,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <summary>使用說明與限制</summary>
       <div class="note">
         點地圖依序設定 A、B 兩點；之後可用「設 A 點」「設 B 點」決定下一次點擊要改哪一點，也可以直接拖曳標記。雙指或滾輪縮放、拖曳地圖移動。<br>
-        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>「選桿建議與距離圈」可開關個人球桿選桿建議與以 A 點為圓心的距離圈，並可編輯自己的球桿與平均飛行距離（碼）；選桿依建議出桿距離推薦，天氣與風力不計入。<br>
+        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>「功能設定」可開關個人球桿選桿建議、以 A 點為圓心的距離圈，以及球場天氣與風向（預設關閉），並可編輯自己的球桿與平均飛行距離（碼）；選桿依建議出桿距離推薦，天氣與風力不計入。<br>
         「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
         高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。<br>
         衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：Copernicus DEM GLO-30；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。天氣預報：<a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--blue)">Open-Meteo</a>（CC BY 4.0）；天氣與風向僅供參考，不計入建議出桿距離。
@@ -610,10 +611,10 @@ try{
   if(Array.isArray(savedClubs)){ var ok=savedClubs.filter(clubOk).map(function(c){return {name:c.name.trim().slice(0,20),yd:c.yd};}); if(ok.length || savedClubs.length===0){clubs=ok;clubsAreDefault=false;} }
 }catch(e){}
 function saveClubs(){try{window.localStorage.setItem(CLUB_KEY,JSON.stringify(clubs));}catch(e){} clubsAreDefault=false;}
-var feat={club:true,rings:true,ringClubs:false};
+var feat={club:true,rings:true,ringClubs:false,weather:false};
 try{
   var savedFeat=JSON.parse(window.localStorage.getItem(FEAT_KEY)||"null");
-  if(savedFeat && typeof savedFeat==="object") ["club","rings","ringClubs"].forEach(function(k){ if(typeof savedFeat[k]==="boolean") feat[k]=savedFeat[k]; });
+  if(savedFeat && typeof savedFeat==="object") ["club","rings","ringClubs","weather"].forEach(function(k){ if(typeof savedFeat[k]==="boolean") feat[k]=savedFeat[k]; });
 }catch(e){}
 function saveFeat(){try{window.localStorage.setItem(FEAT_KEY,JSON.stringify(feat));}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
@@ -636,7 +637,7 @@ function clubRecHtml(){
   var h='<div class="clubrec" id="clubRec"><div class="hd"><b>🏌️ 選桿建議</b><span class="sub">依建議出桿距離 '+t+' 碼</span></div>';
   var adv=clubAdvice(target);
   if(!adv){
-    h+='<div class="why">尚未設定任何球桿，請在下方「選桿建議與距離圈」新增球桿。</div>';
+    h+='<div class="why">尚未設定任何球桿，請在下方「功能設定」新增球桿。</div>';
   } else {
     var p=adv.pick, diff=Math.round(target-p.yd);
     h+='<div class="pick"><span class="nm" id="clubPick">'+esc(p.name)+'</span><span class="ds">'+esc(ydM(p.yd))+'</span></div>';
@@ -742,12 +743,17 @@ function syncFeatUI(){
   document.getElementById("swClub").checked=feat.club;
   document.getElementById("swRings").checked=feat.rings;
   document.getElementById("swRingClubs").checked=feat.ringClubs;
+  document.getElementById("swWeather").checked=feat.weather;
   document.getElementById("swRingClubsRow").style.opacity=feat.rings?"1":"0.5";
-  document.getElementById("featSummary").textContent="· 選桿"+(feat.club?"開":"關")+" · 距離圈"+(feat.rings?"開":"關");
+  document.getElementById("featSummary").textContent="· 選桿"+(feat.club?"開":"關")+" · 距離圈"+(feat.rings?"開":"關")+" · 天氣"+(feat.weather?"開":"關");
 }
-["Club:club","Rings:rings","RingClubs:ringClubs"].forEach(function(pair){
+["Club:club","Rings:rings","RingClubs:ringClubs","Weather:weather"].forEach(function(pair){
   var p=pair.split(":");
-  document.getElementById("sw"+p[0]).onchange=function(ev){ feat[p[1]]=ev.target.checked; saveFeat(); syncFeatUI(); render(); drawRings(); };
+  document.getElementById("sw"+p[0]).onchange=function(ev){
+    feat[p[1]]=ev.target.checked; saveFeat(); syncFeatUI();
+    if(p[1]==="weather"){ if(window.__wxSync) window.__wxSync(feat.weather); }
+    else { render(); drawRings(); }
+  };
 });
 document.getElementById("clubAdd").onclick=function(){
   if(clubs.length>=20){ clubMsg("最多 20 支球桿。"); return; }
@@ -786,7 +792,7 @@ var WMO={
 var DIRS=["北風","北北東風","東北風","東北東風","東風","東南東風","東南風","南南東風","南風","南南西風","西南風","西南西風","西風","西北西風","西北風","北北西風"];
 // 蒲福風級：各級下限（公尺／秒）
 var BEAUFORT=[0,0.3,1.6,3.4,5.5,8.0,10.8,13.9,17.2,20.8,24.5,28.5,32.7];
-var busy=false, lastData=null;
+var busy=false, lastData=null, enabled=false, activeCtrl=null;
 function num(v){return typeof v==="number" && isFinite(v);}
 function val(v,d,u){return num(v)?v.toFixed(d)+u:"—";}
 function cond(c,day){
@@ -851,20 +857,23 @@ function foot(){
  '天氣與風力僅供參考，不計入建議出桿距離。資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>';
 }
 function load(){
- if(busy)return;
- busy=true;draw();
+ if(!enabled || busy)return;
+ busy=true;panel.dataset.state=lastData?"ok":"loading";draw();
  var ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+ activeCtrl=ctrl;
  var to=setTimeout(function(){if(ctrl)ctrl.abort();},10000);
  Promise.resolve().then(function(){return fetch(URL_WX,ctrl?{signal:ctrl.signal,cache:"no-cache"}:{});}).then(function(r){
    if(!r.ok)throw new Error("HTTP "+r.status);
    return r.json();
  }).then(function(j){
+   if(!enabled)return;
    if(!j || !j.current || typeof j.current.time!=="string" || !isFinite(Date.parse(j.current.time+"+08:00")) || !num(j.current.temperature_2m) || !j.hourly || !Array.isArray(j.hourly.time)) throw new Error("bad weather data");
    lastData=j;panel.dataset.state="ok";
  }).catch(function(){
+   if(!enabled)return;
    panel.dataset.state="error";
  }).then(function(){
-   clearTimeout(to);busy=false;draw();
+   clearTimeout(to);if(activeCtrl===ctrl)activeCtrl=null;busy=false;if(enabled)draw();
  });
 }
 // 顯示測距結果時收合成一行，保留地圖空間；點擊摘要可再展開
@@ -874,7 +883,20 @@ new MutationObserver(function(){
  if(shown && !hadResult) panel.open=false;
  hadResult=shown;
 }).observe(result,{attributes:true,attributeFilter:["style"]});
-load();
+function setEnabled(on){
+ enabled=!!on;
+ if(!enabled){
+   if(activeCtrl){try{activeCtrl.abort();}catch(e){} activeCtrl=null;}
+   busy=false;
+   panel.style.display="none";
+   return;
+ }
+ panel.style.display="";
+ if(!hadResult) panel.open=true;
+ if(!lastData && !busy) load(); else draw();
+}
+window.__wxSync=setEnabled;
+setEnabled(!!(window.__golf && window.__golf.feat && window.__golf.feat().weather));
 })();
 </script>
 </body>

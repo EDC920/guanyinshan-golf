@@ -98,7 +98,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
         「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>
         「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
         高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。<br>
-        衛星影像 © Esri, Maxar, Earthstar Geographics；高度資料：Open-Meteo Elevation API（Copernicus DEM），離線備援為 Copernicus DEM GLO-30。
+        衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：Copernicus DEM GLO-30；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。
       </div>
     </details>
   </div>
@@ -260,6 +260,10 @@ function samplePts(){
 function fetchElev(){
   if (!st.a || !st.b) return;
   var seq = ++st.seq, pts = samplePts();
+  var inCourseArea = pts.every(function(p){
+    return p.lng >= DEM_LON0 && p.lng <= DEM_LON0 + (DEM_COLS-1)*DEM_STEP &&
+           p.lat <= DEM_LAT0 && p.lat >= DEM_LAT0 - (DEM_ROWS-1)*DEM_STEP;
+  });
   var url = "https://api.open-meteo.com/v1/elevation?latitude=" + pts.map(function(p){return p.lat.toFixed(6);}).join(",") +
             "&longitude=" + pts.map(function(p){return p.lng.toFixed(6);}).join(",");
   var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -270,6 +274,7 @@ function fetchElev(){
     st.elevs = elevs; st.src = src; compute(); drawLine(); render();
   };
   var fb = function(){ done(pts.map(demElev), "fallback"); };
+  if (inCourseArea){ done(pts.map(demElev), "course"); return; }
   if (typeof fetch !== "function"){ fb(); return; }
   fetch(url, ctrl ? {signal:ctrl.signal} : {}).then(function(r){
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -375,18 +380,19 @@ function render(){
 
   if (st.slopeOpen){
     var slope = st.manual !== null ? st.manual : r.slopePct;
-    var adjYd = slope >= 0 ? (distYd*slope)/100 : (distYd*slope*0.8)/100;
+    // 1:1 規則：高低差每 1 碼，建議出桿距離加或減 1 碼（Golf Digest，引用 TrackMan 研究）
+    var adjYd = st.manual !== null ? (distYd*slope)/100 : (r.eB-r.eA)/M_PER_YD;
     var yd = Math.max(0, distYd + adjYd);
     h += '<div class="slope" id="slopePanel"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700">坡度設定</div>' +
       '<div style="color:var(--orange);font-weight:800;font-size:20px">'+sgn(slope,0)+'% <span class="sub">'+(slope>0.5?"陡上坡":slope<-0.5?"陡下坡":"平地")+'</span></div></div>' +
-      '<div class="sub" style="margin:4px 0 8px">'+(st.manual===null?"目前使用地圖高程算出的坡度。":"目前使用手動坡度，不採用地圖高程。")+'</div>' +
+      '<div class="sub" style="margin:4px 0 8px">'+(st.manual===null?"目前使用地圖高程算出的坡度。":"目前使用手動坡度，不採用地圖高程。") + '<br>計算用高低差：'+sgn(adjYd*M_PER_YD,1)+' 公尺（'+sgn(adjYd,1)+' 碼）。'+'</div>' +
       '<input type="range" id="slopeRange" min="-30" max="30" step="1" value="'+Math.round(slope)+'" aria-label="手動坡度">' +
       '<div style="display:flex;justify-content:space-between" class="sub" style2=""><span>−30% 陡下坡</span><span>平地</span><span>+30% 陡上坡</span></div>' +
       '<div class="two"><div><div class="sub">地圖水平距離</div><div class="n">'+Math.round(distYd)+'</div><div class="sub">碼 / '+Math.round(distM)+'m</div></div>' +
       '<div style="border:2px solid #facc1588"><div class="sub" style="color:var(--yellow)">建議出桿距離</div><div class="n" id="playsYd" style="color:var(--yellow)">'+Math.round(yd)+'</div><div class="sub">'+Math.round(yd*M_PER_YD)+'m</div></div></div>' +
       '<div style="text-align:center;margin-top:10px;font-weight:700;color:'+(adjYd>=0?C.orange:C.blue)+'">' +
       (Math.abs(adjYd) < 0.5 ? "平地，建議出桿距離等於水平距離" : adjYd > 0 ? "↑ 需多打 "+Math.round(adjYd)+" 碼（上坡加距）" : "↓ 可少打 "+Math.round(-adjYd)+" 碼（下坡減距）") + '</div>' +
-      '<div class="sub" style="margin-top:8px">坡度原則：上坡每 1% 坡度約需多打 1 碼（每 100 碼）；下坡每 1% 坡度約可少打 0.8 碼。實際依球速與桿頭角度而異。</div>' +
+      '<div class="sub" style="margin-top:8px" id="slopeRule">坡度原則：上坡每高 1 碼加 1 碼，下坡每低 1 碼減 1 碼（Golf Digest 引用 TrackMan 研究）。手動坡度會換算為高低差：水平距離 × 坡度 %。實際依球速與桿頭角度而異。</div>' +
       (st.manual !== null ? '<button class="ghost" id="slopeReset">改回地圖坡度（'+sgn(r.slopePct,1)+'%）</button>' : '') +
       '</div>';
   }
@@ -402,7 +408,7 @@ function render(){
       '<div style="font-size:13px;margin-top:2px">沿線地形沒有高過 A 到 B 的直線視線（A 點以離地 1.5 公尺起算）。沿線最高處距 A 點約 '+Math.round(pk.d)+' 公尺，高度約 '+pk.e.toFixed(1)+' 公尺。</div></div>';
   }
   h += '<div class="sub" style="font-size:11px;margin-top:6px" id="elevSrc">高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。' +
-    (st.src === "fallback" ? '<br>目前無法連線 Open-Meteo，改用內建的 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : ' 來源：Open-Meteo。') + '</div></div>';
+    (st.src === "course" ? '<br>來源：內建 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : st.src === "fallback" ? '<br>目前無法連線 Open-Meteo，改用內建的 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : ' 來源：Open-Meteo（約 90 公尺解析度）。') + '</div></div>';
   el.innerHTML = h;
 
   var rg = document.getElementById("slopeRange");

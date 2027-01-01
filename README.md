@@ -9,3 +9,7 @@
 來源：
 - Golf Digest（引用 TrackMan 研究）：https://www.golfdigest.com/story/pebble-beach-uphill-downhill-shots-1-to-1-rule-golf-digest
 - Swingman Golf：https://www.swingman.golf/blogs/journal/how-to-read-slope-adjusted-yardage-and-when-to-ignore-it
+
+## 天氣與風
+
+球場天氣預報來自 [Open-Meteo](https://open-meteo.com/)。天氣與風力僅供參考，不計入建議出桿距離。

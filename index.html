@@ -64,6 +64,26 @@ th,td{border:1px solid var(--border);padding:4px 2px}
 th{background:var(--card);color:var(--sub);font-weight:600}
 .note{color:var(--sub);font-size:12px;margin-top:8px;line-height:1.5}
 @media (min-width:700px){.big{font-size:56px}}
+
+#weather{margin:0 0 8px;padding:7px 10px;background:#111a2ee6}
+#weather summary{font-size:13px;line-height:1.5}
+#wxSummary{font-weight:500;color:var(--text)}
+.wx-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+.wx-now{font-size:15px;font-weight:700}
+.wx-now .temp{font-size:24px;color:var(--yellow);margin:0 3px}
+#wxRefresh{margin:0;padding:5px 10px;flex:none}
+#wxRefresh:disabled{opacity:.55;cursor:default}
+.wx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
+.wx-grid>div{background:var(--card);border-radius:10px;padding:5px 8px;min-width:0}
+.wx-grid .v{font-size:14px;font-weight:700}
+.wx-wind{background:var(--card);border-radius:10px;padding:7px 8px;font-size:13px;line-height:1.55}
+.wx-dir{font-weight:700;font-size:15px}
+.wx-arrow{display:inline-block;line-height:1;color:var(--blue);font-size:18px;vertical-align:-2px}
+.wx-hours{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;text-align:center}
+.wx-hours>div{border:1px solid var(--border);border-radius:10px;padding:4px 2px;font-size:11px;line-height:1.45}
+.wx-note{font-size:11px;color:var(--sub);line-height:1.45;margin-top:5px}
+.wx-note a{color:var(--blue)}
+.wx-error{color:var(--orange);font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -82,6 +102,11 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <button id="btnClear">✕<br>清除</button>
     </div>
     <div class="hint" id="hint"></div>
+    <details id="weather" data-state="loading" open>
+      <summary>球場天氣 <span id="wxSummary">· 載入中…</span></summary>
+      <div id="wxBody" aria-live="polite"></div>
+    </details>
+
     <div class="panel" id="result" style="display:none"></div>
     <div class="hint" id="slopeHint" style="display:none">先在地圖上設定 A、B 兩點，就會顯示坡度與建議出桿距離。</div>
 
@@ -98,7 +123,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
         「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>
         「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
         高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。<br>
-        衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：Copernicus DEM GLO-30；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。
+        衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：Copernicus DEM GLO-30；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。天氣預報：<a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--blue)">Open-Meteo</a>（CC BY 4.0）；天氣與風向僅供參考，不計入建議出桿距離。
       </div>
     </details>
   </div>
@@ -142,7 +167,7 @@ function sgn(x, d){ return (x>=0?"+":"−") + Math.abs(x).toFixed(d); }
 var map = L.map("map", {zoomControl:true, maxZoom:19}).setView([22.73642, 120.403292], 16);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
   maxZoom:19, maxNativeZoom:19,
-  attribution:"衛星影像 © Esri, Maxar, Earthstar Geographics | 高度 © Open-Meteo / Copernicus"
+  attribution:"衛星影像 © Esri, Maxar, Earthstar Geographics | 高度、天氣 © <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener\">Open-Meteo</a> / Copernicus"
 }).addTo(map);
 
 var st = {a:null, b:null, armed:"A", slopeOpen:false, manual:null, elevs:null, src:null, seq:0, result:null};
@@ -423,6 +448,117 @@ function render(){
 window.__golf = { state: st, map: map };
 
 render();
+})();
+</script>
+<script>
+(function(){
+"use strict";
+var panel=document.getElementById("weather"), body=document.getElementById("wxBody"), summary=document.getElementById("wxSummary");
+var URL_WX="https://api.open-meteo.com/v1/forecast?latitude=22.73642&longitude=120.403292"+
+ "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m"+
+ "&hourly=precipitation_probability,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FTaipei&forecast_hours=6";
+var WMO={
+ 0:["晴","☀️"],1:["大致晴朗","🌤️"],2:["局部多雲","⛅"],3:["陰天","☁️"],
+ 45:["霧","🌫️"],48:["霧凇","🌫️"],
+ 51:["小毛毛雨","🌦️"],53:["毛毛雨","🌦️"],55:["較強毛毛雨","🌧️"],56:["小凍毛毛雨","🌧️"],57:["強凍毛毛雨","🌧️"],
+ 61:["小雨","🌧️"],63:["中雨","🌧️"],65:["大雨","🌧️"],66:["小凍雨","🌧️"],67:["強凍雨","🌧️"],
+ 71:["小雪","🌨️"],73:["中雪","🌨️"],75:["大雪","❄️"],77:["霰","🌨️"],
+ 80:["小陣雨","🌦️"],81:["陣雨","🌧️"],82:["強陣雨","🌧️"],
+ 85:["小陣雪","🌨️"],86:["大陣雪","❄️"],
+ 95:["雷雨","⛈️"],96:["雷雨伴隨小冰雹","⛈️"],97:["強雷雨","⛈️"],99:["雷雨伴隨大冰雹","⛈️"]
+};
+var DIRS=["北風","北北東風","東北風","東北東風","東風","東南東風","東南風","南南東風","南風","南南西風","西南風","西南西風","西風","西北西風","西北風","北北西風"];
+// 蒲福風級：各級下限（公尺／秒）
+var BEAUFORT=[0,0.3,1.6,3.4,5.5,8.0,10.8,13.9,17.2,20.8,24.5,28.5,32.7];
+var busy=false, lastData=null;
+function num(v){return typeof v==="number" && isFinite(v);}
+function val(v,d,u){return num(v)?v.toFixed(d)+u:"—";}
+function cond(c,day){
+ var w=WMO[c]||["未知天氣","🌡️"];
+ if(c===0 && day===0) return ["晴","🌙"];
+ return w;
+}
+function level(v){var l=0;for(var i=1;i<BEAUFORT.length;i++)if(v>=BEAUFORT[i])l=i;return l;}
+function dirWord(d){if(!num(d))return "風向未知";return DIRS[Math.round((((d%360)+360)%360)/22.5)%16];}
+function arrow(d){
+ if(!num(d))return "";
+ var a=Math.round((((d+180)%360)+360)%360);
+ return '<span class="wx-arrow" aria-hidden="true" style="transform:rotate('+a+'deg)">↑</span>';
+}
+function taipei(t){
+ var ms=Date.parse(t+"+08:00");
+ var d=new Date(ms+8*3600*1000);
+ function p(n){return String(n).padStart(2,"0");}
+ return (d.getUTCMonth()+1)+"/"+p(d.getUTCDate())+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());
+}
+function refreshBtn(){return '<button class="ghost" id="wxRefresh" type="button"'+(busy?" disabled":"")+'>'+(busy?"更新中…":"↻ 重新整理")+'</button>';}
+function draw(){
+ var j=lastData;
+ if(!j){
+   body.innerHTML='<div class="wx-head"><div class="'+(panel.dataset.state==="error"?"wx-error":"sub")+'">'+(panel.dataset.state==="error"?"暫時無法取得天氣資料，請稍後按「重新整理」再試。測距與建議出桿距離不受影響。":"正在取得球場天氣…")+'</div>'+refreshBtn()+'</div>'+foot();
+ } else {
+   var c=j.current, h=j.hourly, w=cond(c.weather_code,c.is_day);
+   // 降雨機率為前一小時的機率，取涵蓋目前時間的那一個小時
+   var rain=null;
+   for(var i=0;i<h.time.length;i++){if(h.time[i]>c.time){rain=Array.isArray(h.precipitation_probability)?h.precipitation_probability[i]:null;break;}}
+   var out="";
+   if(panel.dataset.state==="error") out+='<div class="wx-error">天氣更新失敗，以下為上次取得的資料，請稍後再試。測距與建議出桿距離不受影響。</div>';
+   out+='<div class="wx-head"><div class="wx-now">'+w[1]+'<span class="temp">'+val(c.temperature_2m,1,"°C")+'</span>'+w[0]+'</div>'+refreshBtn()+'</div>';
+   out+='<div class="wx-grid"><div><div class="sub">體感溫度</div><div class="v">'+val(c.apparent_temperature,1,"°C")+'</div></div>'+
+     '<div><div class="sub">相對濕度</div><div class="v">'+val(c.relative_humidity_2m,0,"%")+'</div></div>'+
+     '<div><div class="sub">本時段降雨機率</div><div class="v">'+val(rain,0,"%")+'</div></div></div>';
+   out+='<div class="wx-wind"><div class="wx-dir">'+arrow(c.wind_direction_10m)+' '+dirWord(c.wind_direction_10m)+(num(c.wind_direction_10m)?' <span class="sub">（'+Math.round(c.wind_direction_10m)+'°）</span>':'')+'</div>'+
+     '<div>風速 '+(num(c.wind_speed_10m)?'<b>'+c.wind_speed_10m.toFixed(1)+' m/s</b> · '+(c.wind_speed_10m*3.6).toFixed(1)+' km/h · '+level(c.wind_speed_10m)+' 級':'—')+'</div>'+
+     '<div>陣風 '+(num(c.wind_gusts_10m)?c.wind_gusts_10m.toFixed(1)+' m/s · '+(c.wind_gusts_10m*3.6).toFixed(1)+' km/h · '+level(c.wind_gusts_10m)+' 級':'—')+'</div></div>';
+   var future=[];
+   for(var k=0;k<h.time.length && future.length<4;k++) if(h.time[k]>c.time) future.push(k);
+   if(future.length){
+     out+='<div class="wx-hours">'+future.map(function(k){
+       var sp=Array.isArray(h.wind_speed_10m)?h.wind_speed_10m[k]:null;
+       var dr=Array.isArray(h.wind_direction_10m)?h.wind_direction_10m[k]:null;
+       var pr=Array.isArray(h.precipitation_probability)?h.precipitation_probability[k]:null;
+       return '<div><div class="sub">'+String(h.time[k]).slice(11,16).replace(/[^0-9:]/g,"")+'</div><div>'+arrow(dr)+' '+dirWord(dr)+'</div><div>'+val(sp,1," m/s")+'</div><div class="sub">降雨 '+val(pr,0,"%")+'</div></div>';
+     }).join("")+'</div>';
+   }
+   out+='<div class="wx-note">氣象模式資料時間：'+taipei(c.time)+'（台灣時間）</div>';
+   out+=foot();
+   body.innerHTML=out;
+ }
+ if(lastData){
+   var cc=lastData.current, ww=cond(cc.weather_code,cc.is_day);
+   summary.textContent="· "+ww[1]+" "+ww[0]+" "+val(cc.temperature_2m,1,"°C")+" · "+dirWord(cc.wind_direction_10m)+" "+val(cc.wind_speed_10m,1," m/s")+(panel.dataset.state==="error"?"（更新失敗）":"");
+ } else summary.textContent=panel.dataset.state==="error"?"· 暫時無法取得":"· 載入中…";
+ document.getElementById("wxRefresh").onclick=load;
+}
+function foot(){
+ return '<div class="wx-note">風向指風從哪個方向吹來，箭頭指向風吹去的方向；球場實際風向不固定，請以現場為準。<br>'+
+ '天氣與風力僅供參考，不計入建議出桿距離。資料來源：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></div>';
+}
+function load(){
+ if(busy)return;
+ busy=true;draw();
+ var ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+ var to=setTimeout(function(){if(ctrl)ctrl.abort();},10000);
+ Promise.resolve().then(function(){return fetch(URL_WX,ctrl?{signal:ctrl.signal,cache:"no-cache"}:{});}).then(function(r){
+   if(!r.ok)throw new Error("HTTP "+r.status);
+   return r.json();
+ }).then(function(j){
+   if(!j || !j.current || typeof j.current.time!=="string" || !isFinite(Date.parse(j.current.time+"+08:00")) || !num(j.current.temperature_2m) || !j.hourly || !Array.isArray(j.hourly.time)) throw new Error("bad weather data");
+   lastData=j;panel.dataset.state="ok";
+ }).catch(function(){
+   panel.dataset.state="error";
+ }).then(function(){
+   clearTimeout(to);busy=false;draw();
+ });
+}
+// 顯示測距結果時收合成一行，保留地圖空間；點擊摘要可再展開
+var result=document.getElementById("result"), hadResult=false;
+new MutationObserver(function(){
+ var shown=result.style.display!=="none";
+ if(shown && !hadResult) panel.open=false;
+ hadResult=shown;
+}).observe(result,{attributes:true,attributeFilter:["style"]});
+load();
 })();
 </script>
 </body>

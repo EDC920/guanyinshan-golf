@@ -84,6 +84,14 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 .wx-note{font-size:11px;color:var(--sub);line-height:1.45;margin-top:5px}
 .wx-note a{color:var(--blue)}
 .wx-error{color:var(--orange);font-size:13px;line-height:1.5}
+
+.ratios{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.ratio-row{display:grid;grid-template-columns:64px minmax(0,1fr) 68px;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.ratio-row input[type=range]{min-width:0;margin:0}
+.ratio-row input[type=number]{width:68px;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 4px;font-size:16px;text-align:center}
+.ratio-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ratio-picks button{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 8px;font-size:12px;cursor:pointer}
+.ratio-picks button.active{border-color:var(--orange);background:#fb923c33}
 </style>
 </head>
 <body>
@@ -170,6 +178,36 @@ L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/
   attribution:"衛星影像 © Esri, Maxar, Earthstar Geographics | 高度、天氣 © <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noopener\">Open-Meteo</a> / Copernicus"
 }).addTo(map);
 
+
+// 上下坡比例：每 1 碼高低差對應的建議距離調整碼數；存在瀏覽器中
+var RATIO_KEY="guanyinshan-golf-elevation-ratios";
+var RATIOS={up:1,down:1};
+var RATIO_PICKS=[
+ {up:1,down:1,label:"上下坡 1 / 1（最多共識）"},
+ {up:1,down:0.67,label:"上坡 1／下坡 0.67"},
+ {up:1,down:0.5,label:"上坡 1／下坡 0.5"},
+ {up:1.5,down:1,label:"上坡 1.5／下坡 1"}
+];
+function ratioOk(v){return typeof v==="number" && isFinite(v) && v>=0.5 && v<=1.5;}
+try{
+ var savedRatio=JSON.parse(window.localStorage.getItem(RATIO_KEY)||"null");
+ if(savedRatio && ratioOk(savedRatio.up) && ratioOk(savedRatio.down)) RATIOS={up:savedRatio.up,down:savedRatio.down};
+}catch(e){}
+function saveRatios(){try{window.localStorage.setItem(RATIO_KEY,JSON.stringify(RATIOS));}catch(e){}}
+function ratioStep(v){return Math.abs((v-0.5)/0.05-Math.round((v-0.5)/0.05))>1e-6?"0.01":"0.05";}
+function ratioText(v){return String(Number(v.toFixed(2)));}
+function ratioRule(){
+ return "坡度原則：上坡每高 1 碼加 "+ratioText(RATIOS.up)+" 碼，下坡每低 1 碼減 "+ratioText(RATIOS.down)+" 碼。建議出桿距離＝水平距離＋高低差×比例。手動坡度會換算為高低差：水平距離 × 坡度 %。實際依球速、桿頭角度與彈道而異；天氣與風力不計入。";
+}
+function playCalc(r){
+ var distYd=haversine(st.a,st.b)/M_PER_YD;
+ var slope=st.manual!==null?st.manual:r.slopePct;
+ var diffYd=st.manual!==null?(distYd*slope)/100:(r.eB-r.eA)/M_PER_YD;
+ var adjYd=diffYd*(diffYd>0?RATIOS.up:RATIOS.down);
+ return {slope:slope,diffYd:diffYd,adjYd:adjYd,yd:Math.max(0,distYd+adjYd)};
+}
+function diffText(v){return "計算用高低差："+sgn(v*M_PER_YD,1)+" 公尺（"+sgn(v,1)+" 碼）。";}
+function adjText(a){return Math.abs(a)<0.5 ? "平地，建議出桿距離等於水平距離" : a>0 ? "↑ 需多打 "+Math.round(a)+" 碼（上坡加距）" : "↓ 可少打 "+Math.round(-a)+" 碼（下坡減距）";}
 var st = {a:null, b:null, armed:"A", slopeOpen:false, manual:null, elevs:null, src:null, seq:0, result:null};
 var mkA=null, mkB=null, line=null, distLbl=null, blkMk=null, blkLbl=null, meMk=null;
 
@@ -405,19 +443,27 @@ function render(){
 
   if (st.slopeOpen){
     var slope = st.manual !== null ? st.manual : r.slopePct;
-    // 1:1 規則：高低差每 1 碼，建議出桿距離加或減 1 碼（Golf Digest，引用 TrackMan 研究）
-    var adjYd = st.manual !== null ? (distYd*slope)/100 : (r.eB-r.eA)/M_PER_YD;
-    var yd = Math.max(0, distYd + adjYd);
+    var calc=playCalc(r), adjYd=calc.adjYd, yd=calc.yd;
     h += '<div class="slope" id="slopePanel"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700">坡度設定</div>' +
       '<div style="color:var(--orange);font-weight:800;font-size:20px">'+sgn(slope,0)+'% <span class="sub">'+(slope>0.5?"陡上坡":slope<-0.5?"陡下坡":"平地")+'</span></div></div>' +
-      '<div class="sub" style="margin:4px 0 8px">'+(st.manual===null?"目前使用地圖高程算出的坡度。":"目前使用手動坡度，不採用地圖高程。") + '<br>計算用高低差：'+sgn(adjYd*M_PER_YD,1)+' 公尺（'+sgn(adjYd,1)+' 碼）。'+'</div>' +
+      '<div class="sub" style="margin:4px 0 8px">'+(st.manual===null?"目前使用地圖高程算出的坡度。":"目前使用手動坡度，不採用地圖高程。") + '<br>'+diffText(calc.diffYd)+'</div>' +
       '<input type="range" id="slopeRange" min="-30" max="30" step="1" value="'+Math.round(slope)+'" aria-label="手動坡度">' +
       '<div style="display:flex;justify-content:space-between" class="sub" style2=""><span>−30% 陡下坡</span><span>平地</span><span>+30% 陡上坡</span></div>' +
       '<div class="two"><div><div class="sub">地圖水平距離</div><div class="n">'+Math.round(distYd)+'</div><div class="sub">碼 / '+Math.round(distM)+'m</div></div>' +
       '<div style="border:2px solid #facc1588"><div class="sub" style="color:var(--yellow)">建議出桿距離</div><div class="n" id="playsYd" style="color:var(--yellow)">'+Math.round(yd)+'</div><div class="sub">'+Math.round(yd*M_PER_YD)+'m</div></div></div>' +
-      '<div style="text-align:center;margin-top:10px;font-weight:700;color:'+(adjYd>=0?C.orange:C.blue)+'">' +
-      (Math.abs(adjYd) < 0.5 ? "平地，建議出桿距離等於水平距離" : adjYd > 0 ? "↑ 需多打 "+Math.round(adjYd)+" 碼（上坡加距）" : "↓ 可少打 "+Math.round(-adjYd)+" 碼（下坡減距）") + '</div>' +
-      '<div class="sub" style="margin-top:8px" id="slopeRule">坡度原則：上坡每高 1 碼加 1 碼，下坡每低 1 碼減 1 碼（Golf Digest 引用 TrackMan 研究）。手動坡度會換算為高低差：水平距離 × 坡度 %。實際依球速與桿頭角度而異。</div>' +
+      '<div id="playAdj" style="text-align:center;margin-top:10px;font-weight:700;color:'+(adjYd>=0?C.orange:C.blue)+'">' + adjText(adjYd) + '</div>' +
+      '<div class="sub" style="margin-top:8px" id="slopeRule">'+ratioRule()+'</div>' +
+      '<div class="ratios" id="ratioControls"><div style="font-weight:700;font-size:13px">自訂高低差比例</div>' +
+      '<div class="sub">高低差每 1 碼要加／減幾碼，預設皆為 1。設定會自動儲存在這個瀏覽器。</div>' +
+      ["up","down"].map(function(k){
+        var name=k==="up"?"上坡比例":"下坡比例";
+        return '<div class="ratio-row"><label for="ratio-'+k+'">'+name+'</label>'+
+          '<input type="range" id="ratioRange-'+k+'" min="0.5" max="1.5" step="'+ratioStep(RATIOS[k])+'" value="'+RATIOS[k]+'" aria-label="'+name+'滑桿">'+
+          '<input type="number" id="ratio-'+k+'" min="0.5" max="1.5" step="0.01" inputmode="decimal" value="'+RATIOS[k]+'"></div>';
+      }).join("") +
+      '<div class="sub">常見比例快速選擇：</div><div class="ratio-picks">' +
+      RATIO_PICKS.map(function(p,i){return '<button type="button" data-ratio="'+i+'" class="'+(RATIOS.up===p.up&&RATIOS.down===p.down?"active":"")+'">'+p.label+'</button>';}).join("") +
+      '</div><button type="button" class="ghost" id="ratioReset">恢復預設比例（1 / 1）</button></div>' +
       (st.manual !== null ? '<button class="ghost" id="slopeReset">改回地圖坡度（'+sgn(r.slopePct,1)+'%）</button>' : '') +
       '</div>';
   }
@@ -439,6 +485,51 @@ function render(){
   var rg = document.getElementById("slopeRange");
   if (rg){
     rg.oninput = function(ev){ st.manual = Number(ev.target.value); render(); };
+  }
+
+  function refreshRatios(){
+    var c=playCalc(st.result);
+    document.getElementById("playsYd").textContent=Math.round(c.yd);
+    document.querySelector("#playsYd + .sub").textContent=Math.round(c.yd*M_PER_YD)+"m";
+    var pa=document.getElementById("playAdj");
+    pa.textContent=adjText(c.adjYd);
+    pa.style.color=c.adjYd>=0?C.orange:C.blue;
+    document.getElementById("slopeRule").textContent=ratioRule();
+    document.querySelectorAll("[data-ratio]").forEach(function(btn){
+      var p=RATIO_PICKS[Number(btn.dataset.ratio)];
+      btn.classList.toggle("active",RATIOS.up===p.up&&RATIOS.down===p.down);
+    });
+  }
+  if(document.getElementById("ratioControls")){
+    ["up","down"].forEach(function(k){
+      var range=document.getElementById("ratioRange-"+k), input=document.getElementById("ratio-"+k);
+      range.oninput=function(){
+        RATIOS[k]=Math.round(Number(range.value)*100)/100;
+        input.value=RATIOS[k];saveRatios();refreshRatios();
+      };
+      input.oninput=function(){
+        var v=Number(input.value);
+        if(input.value!=="" && ratioOk(v)){
+          RATIOS[k]=Math.round(v*100)/100;
+          range.step=Math.abs((RATIOS[k]-0.5)/0.05-Math.round((RATIOS[k]-0.5)/0.05))>1e-6?"0.01":"0.05";
+          range.value=RATIOS[k];saveRatios();refreshRatios();
+        }
+      };
+      input.onchange=function(){
+        var v=Number(input.value);
+        if(input.value!=="" && isFinite(v)){
+          v=Math.max(0.5,Math.min(1.5,Math.round(v*100)/100));
+          RATIOS[k]=v;saveRatios();
+        }
+        input.value=RATIOS[k];
+        range.step=Math.abs((RATIOS[k]-0.5)/0.05-Math.round((RATIOS[k]-0.5)/0.05))>1e-6?"0.01":"0.05";
+        range.value=RATIOS[k];refreshRatios();
+      };
+    });
+    document.querySelectorAll("[data-ratio]").forEach(function(btn){
+      btn.onclick=function(){var p=RATIO_PICKS[Number(btn.dataset.ratio)];RATIOS={up:p.up,down:p.down};saveRatios();render();};
+    });
+    document.getElementById("ratioReset").onclick=function(){RATIOS={up:1,down:1};saveRatios();render();};
   }
   var rs = document.getElementById("slopeReset");
   if (rs) rs.onclick = function(){ st.manual = null; render(); };

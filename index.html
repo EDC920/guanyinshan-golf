@@ -92,6 +92,41 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 .ratio-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ratio-picks button{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:6px 8px;font-size:12px;cursor:pointer}
 .ratio-picks button.active{border-color:var(--orange);background:#fb923c33}
+
+/* 距離圈標籤 */
+.ringlbl{background:#0b1220cc;color:#fff7c2;border:1px solid #fde047cc;border-radius:8px;padding:0 5px;font-weight:700;font-size:11px;line-height:16px;white-space:nowrap;box-shadow:0 0 3px #000;pointer-events:none}
+.ringlbl:before{display:none}
+.ringlbl.club{color:#a5f3fc;border-color:#67e8f9cc}
+/* 選桿建議 */
+.clubrec{margin-top:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px}
+.clubrec .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.clubrec .hd b{font-size:14px}
+.clubrec .pick{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px}
+.clubrec .pick .nm{font-size:26px;font-weight:800;color:var(--yellow);line-height:1.15}
+.clubrec .pick .ds{font-size:14px;color:var(--sub)}
+.clubrec .why{font-size:13px;margin-top:2px;line-height:1.5}
+.clubrec .nb{display:flex;gap:8px;margin-top:8px}
+.clubrec .nb>div{flex:1;min-width:0;background:var(--panel);border-radius:10px;padding:6px 8px;font-size:13px}
+.clubrec .nb .sub{font-size:11px}
+.clubrec .nb b{display:block;font-size:15px;overflow-wrap:anywhere}
+.lnk{background:none;border:none;color:var(--blue);font-size:13px;padding:4px 0;cursor:pointer;text-decoration:underline}
+/* 功能設定與球桿編輯 */
+#featPanel{margin:0 0 8px;padding:7px 10px;background:#111a2ee6}
+#featPanel summary{font-size:13px;line-height:1.5}
+#featSummary{font-weight:500;color:var(--sub)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;cursor:pointer}
+.sw input{width:46px;height:26px;flex:none;accent-color:var(--green);cursor:pointer}
+.sw small{display:block;color:var(--sub);font-size:11px;font-weight:400}
+.club-edit{margin-top:10px}
+.club-edit .ttl{font-weight:700;font-size:13px}
+.club-row{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;gap:6px;align-items:center;margin-top:6px}
+.club-row.hd{font-size:11px;color:var(--sub);margin-top:8px}
+.club-row input{width:100%;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 8px;font-size:16px}
+.club-row input.bad{border-color:var(--red)}
+.club-row .del{height:40px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--red);font-size:16px;cursor:pointer}
+.club-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.club-actions button{margin-top:0}
+.club-msg{font-size:12px;color:var(--orange);margin-top:6px;min-height:0}
 </style>
 </head>
 <body>
@@ -116,6 +151,26 @@ th{background:var(--card);color:var(--sub);font-weight:600}
     </details>
 
     <div class="panel" id="result" style="display:none"></div>
+    <details id="featPanel">
+      <summary>選桿建議與距離圈 <span id="featSummary"></span></summary>
+      <label class="sw"><span>個人球桿選桿建議<small>依建議出桿距離推薦最接近的球桿</small></span><input type="checkbox" id="swClub" role="switch"></label>
+      <label class="sw"><span>距離圈<small>以 A 點為圓心畫出同心距離圈</small></span><input type="checkbox" id="swRings" role="switch"></label>
+      <label class="sw" id="swRingClubsRow"><span>距離圈改用我的球桿距離<small>每個圈標示球桿名稱與距離</small></span><input type="checkbox" id="swRingClubs" role="switch"></label>
+      <div class="club-edit">
+        <div class="ttl">我的球桿（平均飛行距離，單位：碼）</div>
+        <div class="note" id="clubDefaultNote" style="margin-top:4px"></div>
+        <div class="club-row hd"><span>球桿名稱</span><span>距離（碼）</span><span></span></div>
+        <div id="clubList"></div>
+        <div class="club-msg" id="clubMsg" aria-live="polite"></div>
+        <div class="club-actions">
+          <button type="button" class="ghost" id="clubAdd">＋ 新增球桿</button>
+          <button type="button" class="ghost" id="clubSort">依距離排序</button>
+          <button type="button" class="ghost" id="clubReset">恢復預設球桿組</button>
+        </div>
+        <div class="note">距離請填你平常這支球桿的平均「飛行」距離。設定只存在這個瀏覽器。選桿只依建議出桿距離（水平距離＋高低差修正），天氣與風力不計入。</div>
+      </div>
+    </details>
+
     <div class="hint" id="slopeHint" style="display:none">先在地圖上設定 A、B 兩點，就會顯示坡度與建議出桿距離。</div>
 
     <details>
@@ -128,7 +183,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <summary>使用說明與限制</summary>
       <div class="note">
         點地圖依序設定 A、B 兩點；之後可用「設 A 點」「設 B 點」決定下一次點擊要改哪一點，也可以直接拖曳標記。雙指或滾輪縮放、拖曳地圖移動。<br>
-        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>
+        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>「選桿建議與距離圈」可開關個人球桿選桿建議與以 A 點為圓心的距離圈，並可編輯自己的球桿與平均飛行距離（碼）；選桿依建議出桿距離推薦，天氣與風力不計入。<br>
         「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
         高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。<br>
         衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：Copernicus DEM GLO-30；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。天氣預報：<a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--blue)">Open-Meteo</a>（CC BY 4.0）；天氣與風向僅供參考，不計入建議出桿距離。
@@ -225,7 +280,7 @@ function setPoint(which, ll){
 }
 function mkMarker(which){
   var m = L.marker(which==="A"?st.a:st.b, {icon:icon(which==="A"?"a":"b", which), draggable:true, autoPan:true, zIndexOffset:1000, title: which==="A"?"A 點（起始）":"B 點（目標）"});
-  m.on("drag", function(e){ var ll = e.target.getLatLng(); if (which==="A") st.a={lat:ll.lat,lng:ll.lng}; else st.b={lat:ll.lat,lng:ll.lng}; drawLine(); scheduleElev(250); });
+  m.on("drag", function(e){ var ll = e.target.getLatLng(); if (which==="A"){ st.a={lat:ll.lat,lng:ll.lng}; drawRings(); } else st.b={lat:ll.lat,lng:ll.lng}; drawLine(); scheduleElev(250); });
   m.on("dragend", function(e){ var ll = e.target.getLatLng(); if (which==="A") st.a={lat:ll.lat,lng:ll.lng}; else st.b={lat:ll.lat,lng:ll.lng}; update(); });
   m.addTo(map);
   return m;
@@ -233,6 +288,7 @@ function mkMarker(which){
 function syncMarkers(){
   if (st.a){ if (!mkA) mkA = mkMarker("A"); else mkA.setLatLng(st.a); } else if (mkA){ map.removeLayer(mkA); mkA=null; }
   if (st.b){ if (!mkB) mkB = mkMarker("B"); else mkB.setLatLng(st.b); } else if (mkB){ map.removeLayer(mkB); mkB=null; }
+  drawRings();
 }
 function drawLine(){
   if (st.a && st.b){
@@ -441,6 +497,8 @@ function render(){
     '<div class="card"><div class="sub">高低差</div><div class="v" id="dh" style="color:'+(dh>=0?C.orange:C.blue)+'">'+(dh>=0?"+":"−")+Math.abs(dh).toFixed(1)+' <span style="font-size:12px">公尺</span></div>' +
     '<div class="sub" id="slopeTxt">'+(Math.abs(dh) < 0.5 ? "大致平坦" : dh > 0 ? "上坡" : "下坡")+' · 坡度 '+sgn(r.slopePct,1)+'%</div></div></div>';
 
+  h += clubRecHtml();
+
   if (st.slopeOpen){
     var slope = st.manual !== null ? st.manual : r.slopePct;
     var calc=playCalc(r), adjYd=calc.adjYd, yd=calc.yd;
@@ -481,6 +539,7 @@ function render(){
   h += '<div class="sub" style="font-size:11px;margin-top:6px" id="elevSrc">高度為近似值（約 30–90 公尺解析度的地形資料），不含樹木、建築高度；窄小的土丘或樹叢可能看不出來。' +
     (st.src === "course" ? '<br>來源：內建 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : st.src === "fallback" ? '<br>目前無法連線 Open-Meteo，改用內建的 Copernicus 地形資料（約 30 公尺解析度，僅涵蓋球場周邊）。' : ' 來源：Open-Meteo（約 90 公尺解析度）。') + '</div></div>';
   el.innerHTML = h;
+  bindClubEditLink();
 
   var rg = document.getElementById("slopeRange");
   if (rg){
@@ -495,6 +554,7 @@ function render(){
     pa.textContent=adjText(c.adjYd);
     pa.style.color=c.adjYd>=0?C.orange:C.blue;
     document.getElementById("slopeRule").textContent=ratioRule();
+    refreshClubRec();
     document.querySelectorAll("[data-ratio]").forEach(function(btn){
       var p=RATIO_PICKS[Number(btn.dataset.ratio)];
       btn.classList.toggle("active",RATIOS.up===p.up&&RATIOS.down===p.down);
@@ -536,7 +596,172 @@ function render(){
 }
 
 // 測試用
-window.__golf = { state: st, map: map };
+
+// ---- 選桿建議與距離圈 ----
+var CLUB_KEY="guanyinshan-golf-clubs", FEAT_KEY="guanyinshan-golf-features";
+// 預設球桿組：常見業餘球友的平均飛行距離（碼），僅供起始參考
+var DEFAULT_CLUBS=[["一號木桿 Driver",220],["三號木桿 3W",200],["五號木桿 5W",185],["混合桿 Hybrid",175],["五號鐵 5I",160],["六號鐵 6I",150],["七號鐵 7I",140],["八號鐵 8I",130],["九號鐵 9I",120],["劈起桿 PW",105],["挖起桿 GW",90],["沙坑桿 SW",75],["高拋挖起桿 LW",60]];
+var RING_YD=[50,100,150,200,250];
+function defaultClubs(){return DEFAULT_CLUBS.map(function(c){return {name:c[0],yd:c[1]};});}
+function clubOk(c){return c && typeof c.name==="string" && c.name.trim()!=="" && typeof c.yd==="number" && isFinite(c.yd) && c.yd>0 && c.yd<=600;}
+var clubs=defaultClubs(), clubsAreDefault=true;
+try{
+  var savedClubs=JSON.parse(window.localStorage.getItem(CLUB_KEY)||"null");
+  if(Array.isArray(savedClubs)){ var ok=savedClubs.filter(clubOk).map(function(c){return {name:c.name.trim().slice(0,20),yd:c.yd};}); if(ok.length || savedClubs.length===0){clubs=ok;clubsAreDefault=false;} }
+}catch(e){}
+function saveClubs(){try{window.localStorage.setItem(CLUB_KEY,JSON.stringify(clubs));}catch(e){} clubsAreDefault=false;}
+var feat={club:true,rings:true,ringClubs:false};
+try{
+  var savedFeat=JSON.parse(window.localStorage.getItem(FEAT_KEY)||"null");
+  if(savedFeat && typeof savedFeat==="object") ["club","rings","ringClubs"].forEach(function(k){ if(typeof savedFeat[k]==="boolean") feat[k]=savedFeat[k]; });
+}catch(e){}
+function saveFeat(){try{window.localStorage.setItem(FEAT_KEY,JSON.stringify(feat));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
+function ydM(y){return Math.round(y)+" 碼（"+Math.round(y*M_PER_YD)+" 公尺）";}
+
+// 選桿：依建議出桿距離（playCalc，不含天氣與風）找最接近的球桿
+function clubAdvice(target){
+  var list=clubs.filter(clubOk).slice().sort(function(a,b){return b.yd-a.yd;});
+  if(!list.length) return null;
+  var best=0;
+  for(var i=1;i<list.length;i++){
+    var d=Math.abs(list[i].yd-target), db=Math.abs(list[best].yd-target);
+    if(d<db-1e-9) best=i; // 同樣接近時取較長的球桿（清單由長到短）
+  }
+  return {list:list,i:best,pick:list[best],longer:best>0?list[best-1]:null,shorter:best<list.length-1?list[best+1]:null};
+}
+function clubRecHtml(){
+  if(!feat.club || !st.a || !st.b || !st.result) return "";
+  var target=playCalc(st.result).yd, t=Math.round(target);
+  var h='<div class="clubrec" id="clubRec"><div class="hd"><b>🏌️ 選桿建議</b><span class="sub">依建議出桿距離 '+t+' 碼</span></div>';
+  var adv=clubAdvice(target);
+  if(!adv){
+    h+='<div class="why">尚未設定任何球桿，請在下方「選桿建議與距離圈」新增球桿。</div>';
+  } else {
+    var p=adv.pick, diff=Math.round(target-p.yd);
+    h+='<div class="pick"><span class="nm" id="clubPick">'+esc(p.name)+'</span><span class="ds">'+esc(ydM(p.yd))+'</span></div>';
+    var why;
+    if(Math.abs(target-p.yd)<0.5) why="建議出桿距離剛好接近這支球桿的距離。";
+    else if(diff>0) why="建議出桿距離比這支球桿多 "+diff+" 碼，可稍微用力或選較長的球桿。";
+    else why="建議出桿距離比這支球桿少 "+(-diff)+" 碼，可收力或選較短的球桿。";
+    if(target>adv.list[0].yd+0.5) why="建議出桿距離超過你最遠的球桿 "+Math.round(target-adv.list[0].yd)+" 碼。";
+    h+='<div class="why" id="clubWhy">'+why+'</div><div class="nb">';
+    h+='<div><span class="sub">上一支（較長）</span>'+(adv.longer?'<b>'+esc(adv.longer.name)+'</b><span class="sub">'+Math.round(adv.longer.yd)+' 碼 · 多 '+Math.round(adv.longer.yd-target)+' 碼</span>':'<b>—</b><span class="sub">已是最長的球桿</span>')+'</div>';
+    h+='<div><span class="sub">下一支（較短）</span>'+(adv.shorter?'<b>'+esc(adv.shorter.name)+'</b><span class="sub">'+Math.round(adv.shorter.yd)+' 碼 · 少 '+Math.round(target-adv.shorter.yd)+' 碼</span>':'<b>—</b><span class="sub">已是最短的球桿</span>')+'</div>';
+    h+='</div>';
+    if(clubsAreDefault) h+='<div class="sub" style="margin-top:6px">目前使用預設球桿組，請改成你自己的距離。</div>';
+  }
+  h+='<button type="button" class="lnk" id="clubEditLink">編輯我的球桿</button></div>';
+  return h;
+}
+function refreshClubRec(){
+  var box=document.getElementById("clubRec");
+  if(!box) return;
+  var tmp=document.createElement("div"); tmp.innerHTML=clubRecHtml();
+  if(tmp.firstChild){ box.parentNode.replaceChild(tmp.firstChild, box); bindClubEditLink(); }
+}
+function bindClubEditLink(){
+  var l=document.getElementById("clubEditLink");
+  if(l) l.onclick=function(){
+    var fp=document.getElementById("featPanel"); fp.open=true;
+    fp.scrollIntoView({block:"start",behavior:"smooth"});
+  };
+}
+
+// 距離圈：以 A 點為圓心
+var ringGroup=L.layerGroup().addTo(map);
+function destPoint(p, distM, brgDeg){
+  var R=6371008.8, rad=Math.PI/180, br=brgDeg*rad, lat1=p.lat*rad, lng1=p.lng*rad, dr=distM/R;
+  var lat2=Math.asin(Math.sin(lat1)*Math.cos(dr)+Math.cos(lat1)*Math.sin(dr)*Math.cos(br));
+  var lng2=lng1+Math.atan2(Math.sin(br)*Math.sin(dr)*Math.cos(lat1), Math.cos(dr)-Math.sin(lat1)*Math.sin(lat2));
+  return {lat:lat2/rad, lng:lng2/rad};
+}
+function ringList(){
+  if(feat.ringClubs){
+    var seen={}, out=[];
+    clubs.filter(clubOk).slice().sort(function(a,b){return a.yd-b.yd;}).forEach(function(c){
+      var k=Math.round(c.yd); if(seen[k]){ seen[k].name+="／"+c.name; return; }
+      seen[k]={yd:c.yd,name:c.name}; out.push(seen[k]);
+    });
+    return out;
+  }
+  return RING_YD.map(function(y){return {yd:y,name:null};});
+}
+function drawRings(center){
+  ringGroup.clearLayers();
+  var a=center||st.a;
+  if(!feat.rings || !a) return;
+  var rings=ringList(), n=rings.length;
+  rings.forEach(function(rg, idx){
+    var m=rg.yd*M_PER_YD;
+    // 深色底線＋亮色虛線，讓圓圈在衛星圖上清楚可見
+    L.circle(a,{radius:m,color:"#000000",weight:5,opacity:0.55,fill:false,interactive:false}).addTo(ringGroup);
+    L.circle(a,{radius:m,color:rg.name?"#67e8f9":"#fde047",weight:2,opacity:0.95,dashArray:"7 6",fill:false,interactive:false}).addTo(ringGroup);
+    // 標籤沿圓周分散擺放，避免互相重疊或蓋住 A 點
+    var brg = n<=6 ? [150,215,35,145,215,325][idx] : (idx*137.5+120)%360;
+    var lp=destPoint(a, m, brg);
+    var txt=rg.name ? esc(rg.name)+" "+Math.round(rg.yd) : Math.round(rg.yd)+" 碼";
+    L.tooltip({permanent:true,direction:rg.name?(brg<180?"right":"left"):"center",className:"ringlbl"+(rg.name?" club":""),interactive:false}).setLatLng(lp).setContent(txt).addTo(ringGroup);
+  });
+}
+
+// 功能設定面板
+function renderClubList(){
+  var box=document.getElementById("clubList");
+  box.innerHTML=clubs.map(function(c,i){
+    return '<div class="club-row"><input type="text" maxlength="20" value="'+esc(c.name)+'" data-club-name="'+i+'" aria-label="第 '+(i+1)+' 支球桿名稱" placeholder="球桿名稱">'+
+      '<input type="number" inputmode="decimal" min="1" max="600" step="1" value="'+esc(c.yd)+'" data-club-yd="'+i+'" aria-label="'+esc(c.name)+' 距離（碼）">'+
+      '<button type="button" class="del" data-club-del="'+i+'" aria-label="刪除 '+esc(c.name)+'">✕</button></div>';
+  }).join("") || '<div class="sub" style="margin-top:6px">目前沒有球桿，請按「＋ 新增球桿」。</div>';
+  document.getElementById("clubDefaultNote").textContent=clubsAreDefault?"以下是預設球桿組（常見業餘距離），請自行修改成你的實際距離。":"已儲存你的球桿設定。";
+  box.querySelectorAll("[data-club-name]").forEach(function(inp){
+    inp.onchange=function(){
+      var i=Number(inp.dataset.clubName), v=inp.value.trim();
+      if(!v){ inp.value=clubs[i].name; clubMsg("球桿名稱不能空白。"); return; }
+      clubs[i].name=v.slice(0,20); saveClubs(); clubMsg(""); clubsChanged(false);
+    };
+  });
+  box.querySelectorAll("[data-club-yd]").forEach(function(inp){
+    inp.onchange=function(){
+      var i=Number(inp.dataset.clubYd), v=Number(inp.value);
+      if(inp.value==="" || !isFinite(v) || v<=0 || v>600){ inp.value=clubs[i].yd; inp.classList.add("bad"); clubMsg("距離請輸入 1 到 600 之間的碼數。"); return; }
+      inp.classList.remove("bad"); clubs[i].yd=Math.round(v*10)/10; inp.value=clubs[i].yd; saveClubs(); clubMsg(""); clubsChanged(false);
+    };
+  });
+  box.querySelectorAll("[data-club-del]").forEach(function(btn){
+    btn.onclick=function(){ clubs.splice(Number(btn.dataset.clubDel),1); saveClubs(); clubMsg(""); clubsChanged(true); };
+  });
+}
+function clubMsg(t){ document.getElementById("clubMsg").textContent=t||""; }
+function clubsChanged(rerenderList){
+  if(rerenderList) renderClubList();
+  else document.getElementById("clubDefaultNote").textContent="已儲存你的球桿設定。";
+  render(); drawRings();
+}
+function syncFeatUI(){
+  document.getElementById("swClub").checked=feat.club;
+  document.getElementById("swRings").checked=feat.rings;
+  document.getElementById("swRingClubs").checked=feat.ringClubs;
+  document.getElementById("swRingClubsRow").style.opacity=feat.rings?"1":"0.5";
+  document.getElementById("featSummary").textContent="· 選桿"+(feat.club?"開":"關")+" · 距離圈"+(feat.rings?"開":"關");
+}
+["Club:club","Rings:rings","RingClubs:ringClubs"].forEach(function(pair){
+  var p=pair.split(":");
+  document.getElementById("sw"+p[0]).onchange=function(ev){ feat[p[1]]=ev.target.checked; saveFeat(); syncFeatUI(); render(); drawRings(); };
+});
+document.getElementById("clubAdd").onclick=function(){
+  if(clubs.length>=20){ clubMsg("最多 20 支球桿。"); return; }
+  var min=clubs.reduce(function(m,c){return Math.min(m,c.yd);}, Infinity);
+  clubs.push({name:"新球桿", yd:isFinite(min)?Math.max(1,Math.round(min-10)):100}); saveClubs(); clubMsg(""); clubsChanged(true);
+  var inputs=document.querySelectorAll("[data-club-name]"); if(inputs.length){ var last=inputs[inputs.length-1]; last.focus(); last.select(); }
+};
+document.getElementById("clubSort").onclick=function(){ clubs.sort(function(a,b){return b.yd-a.yd;}); saveClubs(); clubsChanged(true); };
+document.getElementById("clubReset").onclick=function(){ clubs=defaultClubs(); saveClubs(); clubsAreDefault=true; clubMsg(""); renderClubList(); render(); drawRings(); };
+syncFeatUI(); renderClubList();
+
+// 測試用
+window.__golf = { state: st, map: map, rings: ringGroup, clubs: function(){ return clubs; }, feat: function(){ return feat; } };
+
 
 render();
 })();

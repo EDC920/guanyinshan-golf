@@ -156,10 +156,11 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 
     <div class="panel" id="result" style="display:none"></div>
     <details id="featPanel">
-      <summary>功能設定（選桿・距離圈・天氣） <span id="featSummary"></span></summary>
+      <summary>功能設定（選桿・距離圈・天氣・樹冠） <span id="featSummary"></span></summary>
       <label class="sw"><span>個人球桿選桿建議<small>依建議出桿距離推薦最接近的球桿</small></span><input type="checkbox" id="swClub" role="switch"></label>
       <label class="sw"><span>距離圈<small>以 A 點為圓心畫出同心距離圈</small></span><input type="checkbox" id="swRings" role="switch"></label>
       <label class="sw" id="swRingClubsRow"><span>距離圈改用我的球桿距離<small>每個圈標示球桿名稱與距離</small></span><input type="checkbox" id="swRingClubs" role="switch"></label>
+      <label class="sw"><span>阻擋判斷含樹冠<small>開啟後，地形阻擋判斷會加上樹冠高度，並在剖面圖疊上樹冠；高低差、建議出桿距離與選桿不受影響（預設關閉）</small></span><input type="checkbox" id="swCanopy" role="switch"></label>
       <label class="sw"><span>球場天氣與風向<small>顯示溫度、風向與風速（僅供參考，不計入距離）</small></span><input type="checkbox" id="swWeather" role="switch"></label>
       <div class="club-edit">
         <div class="ttl">我的球桿（平均飛行距離，單位：碼）</div>
@@ -188,8 +189,10 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <summary>使用說明與限制</summary>
       <div class="note">
         點地圖依序設定 A、B 兩點；之後可用「設 A 點」「設 B 點」決定下一次點擊要改哪一點，也可以直接拖曳標記。雙指或滾輪縮放、拖曳地圖移動。<br>
-        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>「功能設定」可開關個人球桿選桿建議、以 A 點為圓心的距離圈，以及球場天氣與風向（預設關閉），並可編輯自己的球桿與平均飛行距離（碼）；選桿依建議出桿距離推薦，天氣與風力不計入。<br>
+        「定位」會用手機 GPS 把 A 點設在你目前的位置（需允許定位，且網站須為 https）。<br>「功能設定」可開關個人球桿選桿建議、以 A 點為圓心的距離圈、球場天氣與風向（預設關閉），以及阻擋判斷含樹冠（預設關閉），並可編輯自己的球桿與平均飛行距離（碼）；選桿依建議出桿距離推薦，天氣與風力不計入。<br>
         「中間有山／地形阻擋」是比較沿線地面高度與從 A 點離地 1.5 公尺到 B 點地面的直線；地形高出視線超過 1 公尺才判定為阻擋。這是地形判斷，不等於球的飛行彈道。<br>
+        「阻擋判斷含樹冠」（預設關閉）：開啟後，阻擋判斷的沿線障礙高度改為裸地高度加樹冠高度，判斷規則不變；若地形本身沒有阻擋、加上樹冠才擋住，會顯示「樹冠阻擋」，地形本身擋住則仍顯示「地形阻擋」。A、B 端點及兩端各 30 公尺內不計樹冠，避免站在樹旁時誤判。剖面圖會以綠色疊上樹冠高度。高低差、建議出桿距離與選桿仍然只用裸地資料，不受此開關影響。<br>
+        樹冠高度＝衛星表面模型（DSM）減去裸地 DTM。樹冠資料解析度約 30 公尺，來自較舊的衛星 DSM，可能和現在的樹木狀況不同，也沒辦法判斷單獨一棵樹，並可能把建物高度算進去，只能當參考。樹冠資料來源：Copernicus DEM GLO-30 © DLR/Airbus，依 Copernicus 授權使用。<br>
         球場及周邊高度採用內政部 20 公尺網格裸地數值地形模型（DTM，雙線性內插），已排除樹冠與建築物高度；但小於 20 公尺的窄小土丘、果嶺微地形或樹叢阻擋仍可能看不出來。範圍以外自動改用約 90 公尺解析度備援資料。<br>
         衛星影像 © Esri, Maxar, Earthstar Geographics；球場及周邊高度資料：<a href="https://data.gov.tw/dataset/178729" target="_blank" rel="noopener" style="color:var(--blue)">內政部地政司 2026 年版全臺灣 20 公尺網格數值地形模型 DTM</a>（國土測繪中心空載光達測製，政府資料開放授權條款-第1版）；範圍以外：Open-Meteo Elevation API（Copernicus DEM GLO-90）。天氣預報：<a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--blue)">Open-Meteo</a>（CC BY 4.0）；天氣與風向僅供參考，不計入建議出桿距離。
       </div>
@@ -212,6 +215,7 @@ var COURSES = {
     center: [22.73642, 120.403292],
     zoom: 16,
     dtmUrl: "data/dtm-guanyinshan.json",
+    canopyUrl: "data/canopy-guanyinshan.json",
     scoreTitle: "各洞資料（藍梯）",
     teeLabel: "藍梯（碼）",
     scoreOut: [["1","520","5"],["2","440","4"],["3","410","4"],["4","340","4"],["5","610","5"],["6","460","4"],["7","400","4"],["8","180","3"],["9","150","3"],["前九洞","3,510","36"]],
@@ -226,6 +230,7 @@ var COURSES = {
     center: [24.287083, 120.621563],
     zoom: 15,
     dtmUrl: "data/dtm-cck.json",
+    canopyUrl: "data/canopy-cck.json",
     scoreTitle: "各洞資料（白梯）",
     teeLabel: "白梯（碼）",
     scoreOut: [["1","355","4"],["2","447","4"],["3","434","4"],["4","229","3"],["5","429","4"],["6","335","4"],["7","530","5"],["8","409","4"],["9","335","4"],["前九洞","3,503","36"]],
@@ -322,6 +327,36 @@ function demElev(p, dtm){
   function v(rr, cc){ return d.data[rr * d.cols + cc] / d.scale; }
   return v(j,i)*(1-tx)*(1-ty) + v(j,i+1)*tx*(1-ty) + v(j+1,i)*(1-tx)*ty + v(j+1,i+1)*tx*ty;
 }
+// 樹冠高度：Copernicus DEM GLO-30（DSM）減內政部 20 公尺裸地 DTM，與 DTM 同一 TWD97 網格，單位 0.5 公尺；< 2 公尺歸零，上限 30 公尺
+var canopyCache = {}, canopyPending = {}, canopyFailed = {};
+function loadCanopy(url){
+  if (canopyCache[url]) return Promise.resolve(canopyCache[url]);
+  if (canopyPending[url]) return canopyPending[url];
+  var p = fetch(url).then(function(r){
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function(j){
+    if (!j || !Array.isArray(j.data) || j.data.length !== j.cols * j.rows) throw new Error("bad canopy data");
+    canopyCache[url] = j; delete canopyFailed[url]; return j;
+  }).catch(function(){ delete canopyPending[url]; canopyFailed[url] = true; return null; });
+  canopyPending[url] = p;
+  return p;
+}
+var CANOPY_EDGE_M = 30;
+function canopyAt(p){
+  var c = canopyCache[activeCourse.canopyUrl];
+  if (!c) return 0;
+  var en = llToTwd97(p.lat, p.lng);
+  if (en[0] < c.e0 || en[0] > c.e0 + (c.cols - 1) * c.step || en[1] < c.n0 || en[1] > c.n0 + (c.rows - 1) * c.step) return 0;
+  var fi = (en[0] - c.e0) / c.step, fj = (en[1] - c.n0) / c.step;
+  fi = Math.max(0, Math.min(c.cols - 1.0001, fi)); fj = Math.max(0, Math.min(c.rows - 1.0001, fj));
+  var i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, ty = fj - j;
+  function v(rr, cc){ return c.data[rr * c.cols + cc] / c.scale; }
+  return v(j,i)*(1-tx)*(1-ty) + v(j,i+1)*tx*(1-ty) + v(j+1,i)*(1-tx)*ty + v(j+1,i+1)*tx*ty;
+}
+function canopyActive(){
+  return !!(window.__golfFeatCanopy && window.__golfFeatCanopy()) && !!canopyCache[activeCourse.canopyUrl] && st.src === "course";
+}
 function lerp(a, b, t){ return {lat:a.lat+(b.lat-a.lat)*t, lng:a.lng+(b.lng-a.lng)*t}; }
 function sgn(x, d){ return (x>=0?"+":"−") + Math.abs(x).toFixed(d); }
 
@@ -410,8 +445,8 @@ function drawBlock(){
     var t = r.worstK/(SAMPLES-1), p = lerp(st.a, st.b, t);
     if (!blkMk) blkMk = L.marker(p, {icon:L.divIcon({className:"", html:'<div class="blk"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:500}).addTo(map);
     else blkMk.setLatLng(p);
-    if (!blkLbl) blkLbl = L.tooltip({permanent:true, direction:"top", offset:[0,-8], className:"blktxt", interactive:false}).setLatLng(p).setContent("阻擋點").addTo(map);
-    else blkLbl.setLatLng(p);
+    if (!blkLbl) blkLbl = L.tooltip({permanent:true, direction:"top", offset:[0,-8], className:"blktxt", interactive:false}).setLatLng(p).setContent(st.result && st.result.blockKind === "canopy" ? "樹冠阻擋" : "阻擋點").addTo(map);
+    else { blkLbl.setLatLng(p); blkLbl.setContent(r.blockKind === "canopy" ? "樹冠阻擋" : "阻擋點"); }
   } else {
     if (blkMk){ map.removeLayer(blkMk); blkMk=null; }
     if (blkLbl){ map.removeLayer(blkLbl); blkLbl=null; }
@@ -478,7 +513,9 @@ function samplePts(){
 function fetchElev(){
   if (!st.a || !st.b) return;
   var seq = ++st.seq, pts = samplePts();
-  loadDtm(activeCourse.dtmUrl).then(function(dtm){
+  var canopyReady = (window.__golfFeatCanopy && window.__golfFeatCanopy()) ? loadCanopy(activeCourse.canopyUrl) : Promise.resolve(null);
+  Promise.all([loadDtm(activeCourse.dtmUrl), canopyReady]).then(function(res){
+    var dtm = res[0];
     if (seq !== st.seq) return;
     var inCourseArea = !!dtm && pts.every(function(p){ return dtmInBounds(dtm, p); });
     var done = function(elevs, src){
@@ -523,13 +560,36 @@ function compute(){
   for (k=0;k<SAMPLES;k++) if (prof[k].e > prof[peakK].e) peakK = k;
   var slopePct = distM > 0.5 ? ((eB-eA)/distM)*100 : 0;
   st.result = {distM:distM, distYd:distYd, eA:eA, eB:eB, prof:prof, blocked:blocked, worst:worst, worstK:worstK, peakK:peakK, slopePct:slopePct};
+  // 樹冠：只影響阻擋判斷與剖面顯示；高低差、建議出桿距離、選桿仍只用裸地 DTM
+  var wantCanopy = !!(window.__golfFeatCanopy && window.__golfFeatCanopy());
+  st.result.canopyWanted = wantCanopy;
+  st.result.canopyOn = false;
+  st.result.blockKind = blocked ? "terrain" : null;
+  if (wantCanopy && canopyActive()){
+    var pts = samplePts(), cWorst = -Infinity, cWorstK = -1;
+    for (k=0;k<SAMPLES;k++){
+      var dd = prof[k].d;
+      var nearEnd = k === 0 || k === SAMPLES-1 || dd < CANOPY_EDGE_M || (distM - dd) < CANOPY_EDGE_M;
+      prof[k].ch = canopyAt(pts[k]);          // 實際樹冠高度（剖面顯示用）
+      prof[k].chUse = nearEnd ? 0 : prof[k].ch; // 阻擋判斷用：端點與兩端 30 公尺內不計樹冠
+      prof[k].top = prof[k].e + prof[k].chUse;
+      if (k > 0 && k < SAMPLES-1){ var co = prof[k].top - prof[k].sight; if (co > cWorst){ cWorst = co; cWorstK = k; } }
+    }
+    st.result.canopyOn = true;
+    if (!blocked && cWorstK >= 0 && cWorst > 1.0 && prof[cWorstK].chUse > 0){
+      st.result.blocked = true; st.result.blockKind = "canopy"; st.result.worst = cWorst; st.result.worstK = cWorstK;
+    } else if (!blocked) {
+      st.result.canopyWorst = cWorst; st.result.canopyWorstK = cWorstK;
+    }
+  }
 }
 
 // ---- 剖面圖 ----
 function profileSvg(r){
   var prof = r.prof, blocked = r.blocked, worstK = r.worstK;
   var W=640,H=220,L=44,R=12,T=16,B=30, total = prof[prof.length-1].d || 1, lo=Infinity, hi=-Infinity;
-  prof.forEach(function(p){ lo=Math.min(lo,p.e,p.sight); hi=Math.max(hi,p.e,p.sight); });
+  var showCanopy = !!r.canopyOn;
+  prof.forEach(function(p){ lo=Math.min(lo,p.e,p.sight); hi=Math.max(hi,p.e,p.sight); if (showCanopy) hi=Math.max(hi, p.e + (p.ch||0)); });
   lo -= 2; hi += 3;
   if (hi-lo < 8){ var m=(hi+lo)/2; lo=m-4; hi=m+4; }
   var X = function(d){ return L + (d/total)*(W-L-R); }, Y = function(e){ return T + ((hi-e)/(hi-lo))*(H-T-B); }, base = H-B;
@@ -550,9 +610,20 @@ function profileSvg(r){
     s += '<text x="'+(L-6)+'" y="'+f(Y(e)+4)+'" text-anchor="end" fill="#9aa7c2" font-size="11">'+Math.round(e)+'</text>';
   });
   s += '<path d="'+area+'" fill="#3b82f655"/><path d="'+terrain+'" fill="none" stroke="#60a5fa" stroke-width="2.5"/>';
-  if (blocked) over.forEach(function(o){ s += '<polyline points="'+o+'" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round"/>'; });
+  if (showCanopy){
+    var ctop = prof.map(function(p){ return f(X(p.d))+","+f(Y(p.e + (p.ch||0))); });
+    var cband = "M"+ctop.join(" L") + " L" + prof.slice().reverse().map(function(p){ return f(X(p.d))+","+f(Y(p.e)); }).join(" L") + " Z";
+    s += '<path d="'+cband+'" fill="#22c55e55" stroke="none"/><polyline points="'+ctop.join(" ")+'" fill="none" stroke="#4ade80" stroke-width="2"/>';
+  }
+  var canopyBlock = blocked && r.blockKind === "canopy";
+  if (blocked && !canopyBlock) over.forEach(function(o){ s += '<polyline points="'+o+'" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round"/>'; });
+  if (canopyBlock){
+    var cseg = [];
+    for (var ck=1; ck<prof.length-1; ck++){ if (prof[ck].top > prof[ck].sight) cseg.push(f(X(prof[ck].d))+","+f(Y(prof[ck].top))); else if (cseg.length){ s += '<polyline points="'+cseg.join(" ")+'" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round"/>'; cseg=[]; } }
+    if (cseg.length) s += '<polyline points="'+cseg.join(" ")+'" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round"/>';
+  }
   s += '<path d="'+sight+'" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="6 5"/>';
-  if (blocked) s += '<circle cx="'+f(X(prof[worstK].d))+'" cy="'+f(Y(prof[worstK].e))+'" r="5" fill="#fb923c" stroke="#0b1220" stroke-width="2"/><text x="'+f(X(prof[worstK].d))+'" y="'+f(Y(prof[worstK].e)-10)+'" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="700">阻擋</text>';
+  if (blocked){ var by = canopyBlock ? prof[worstK].top : prof[worstK].e; s += '<circle cx="'+f(X(prof[worstK].d))+'" cy="'+f(Y(by))+'" r="5" fill="#fb923c" stroke="#0b1220" stroke-width="2"/><text x="'+f(X(prof[worstK].d))+'" y="'+f(Y(by)-10)+'" text-anchor="middle" fill="#fb923c" font-size="12" font-weight="700">'+(canopyBlock?"樹冠阻擋":"阻擋")+'</text>'; }
   s += '<circle cx="'+f(X(0))+'" cy="'+f(Y(prof[0].e))+'" r="5" fill="#22c55e"/><circle cx="'+f(X(total))+'" cy="'+f(Y(prof[prof.length-1].e))+'" r="5" fill="#ef4444"/>';
   s += '<text x="'+f(X(0)+4)+'" y="'+f(Y(prof[0].e)-10)+'" fill="#22c55e" font-size="12" font-weight="700">A</text>';
   s += '<text x="'+f(X(total)-4)+'" y="'+f(Y(prof[prof.length-1].e)-10)+'" text-anchor="end" fill="#ef4444" font-size="12" font-weight="700">B</text>';
@@ -561,6 +632,9 @@ function profileSvg(r){
     s += '<text x="'+f(X(total*t))+'" y="'+(H-10)+'" text-anchor="'+(i===0?"start":i===arr.length-1?"end":"middle")+'" fill="#9aa7c2" font-size="11">'+Math.round(useYd*t)+' 碼</text>';
   });
   s += '<text x="'+L+'" y="12" fill="#9aa7c2" font-size="10">高度（公尺）</text>';
+  if (showCanopy){
+    s += '<line x1="'+(W-300)+'" x2="'+(W-276)+'" y1="12" y2="12" stroke="#4ade80" stroke-width="4"/><text x="'+(W-272)+'" y="16" fill="#cbd5e1" font-size="11">樹冠</text>';
+  }
   s += '<line x1="'+(W-230)+'" x2="'+(W-206)+'" y1="12" y2="12" stroke="#60a5fa" stroke-width="3"/><text x="'+(W-202)+'" y="16" fill="#cbd5e1" font-size="11">地形</text>';
   s += '<line x1="'+(W-160)+'" x2="'+(W-136)+'" y1="12" y2="12" stroke="#facc15" stroke-width="2" stroke-dasharray="5 4"/><text x="'+(W-132)+'" y="16" fill="#cbd5e1" font-size="11">直線視線</text>';
   s += '<line x1="'+(W-70)+'" x2="'+(W-46)+'" y1="12" y2="12" stroke="#fb923c" stroke-width="4"/><text x="'+(W-42)+'" y="16" fill="#cbd5e1" font-size="11">阻擋</text>';
@@ -629,14 +703,21 @@ function render(){
   }
 
   h += '<div class="profbox"><div style="font-weight:700;margin-bottom:6px">A → B 地形剖面</div>' + profileSvg(r);
-  if (r.blocked){
+  if (r.blocked && r.blockKind === "canopy"){
     var w = r.prof[r.worstK];
-    h += '<div class="verdict" id="verdict" style="background:#fb923c22;border:1px solid var(--orange)"><div style="font-weight:800;color:var(--orange)">⚠ 中間有山／地形阻擋</div>' +
+    h += '<div class="verdict" id="verdict" data-kind="canopy" style="background:#fb923c22;border:1px solid var(--orange)"><div style="font-weight:800;color:var(--orange)">⚠ 樹冠阻擋</div>' +
+      '<div style="font-size:13px;margin-top:2px">地形本身沒有擋住視線，但樹冠可能擋住。最明顯處距 A 點約 '+Math.round(w.d)+' 公尺（'+Math.round(w.d/M_PER_YD)+' 碼），地面高度約 '+w.e.toFixed(1)+' 公尺，加上樹冠約 '+(w.chUse||0).toFixed(1)+' 公尺後約 '+w.top.toFixed(1)+' 公尺，比 A 到 B 的直線視線高出約 '+r.worst.toFixed(1)+' 公尺。A、B 兩端各 30 公尺內不計樹冠。</div></div>';
+  } else if (r.blocked){
+    var w = r.prof[r.worstK];
+    h += '<div class="verdict" id="verdict" data-kind="terrain" style="background:#fb923c22;border:1px solid var(--orange)"><div style="font-weight:800;color:var(--orange)">⚠ 中間有山／地形阻擋</div>' +
       '<div style="font-size:13px;margin-top:2px">阻擋最明顯處距 A 點約 '+Math.round(w.d)+' 公尺（'+Math.round(w.d/M_PER_YD)+' 碼），地面高度約 '+w.e.toFixed(1)+' 公尺，比 A 到 B 的直線視線高出約 '+r.worst.toFixed(1)+' 公尺。</div></div>';
   } else {
     var pk = r.prof[r.peakK];
-    h += '<div class="verdict" id="verdict" style="background:#22c55e22;border:1px solid var(--green)"><div style="font-weight:800;color:var(--green)">✓ 視線暢通</div>' +
-      '<div style="font-size:13px;margin-top:2px">沿線地形沒有高過 A 到 B 的直線視線（A 點以離地 1.5 公尺起算）。沿線最高處距 A 點約 '+Math.round(pk.d)+' 公尺，高度約 '+pk.e.toFixed(1)+' 公尺。</div></div>';
+    h += '<div class="verdict" id="verdict" data-kind="clear" style="background:#22c55e22;border:1px solid var(--green)"><div style="font-weight:800;color:var(--green)">✓ 視線暢通</div>' +
+      '<div style="font-size:13px;margin-top:2px">'+(r.canopyOn ? '沿線地形與樹冠都沒有高過' : '沿線地形沒有高過')+' A 到 B 的直線視線（A 點以離地 1.5 公尺起算）。沿線最高處距 A 點約 '+Math.round(pk.d)+' 公尺，高度約 '+pk.e.toFixed(1)+' 公尺。</div></div>';
+  }
+  if (r.canopyWanted && !r.canopyOn){
+    h += '<div class="sub" style="font-size:11px;margin-top:4px" id="canopyNote">'+(st.src !== "course" ? '此線超出球場樹冠資料範圍，阻擋判斷只用地形。' : canopyFailed[activeCourse.canopyUrl] ? '樹冠資料無法載入，阻擋判斷只用地形。' : '樹冠資料載入中…')+'</div>';
   }
   h += '<div class="sub" style="font-size:11px;margin-top:6px" id="elevSrc">' +
     (st.src === "course" ? '高度來源：內政部 20 公尺網格裸地 DTM（2026，空載光達測製，已排除樹冠與建築；小於 20 公尺的微地形或樹叢仍可能看不出來）。' : st.src === "fallback" ? '目前無法連線 Open-Meteo，改用內建內政部 20 公尺裸地 DTM（僅涵蓋球場周邊）。' : '高度來源：Open-Meteo Elevation API（約 90 公尺解析度，範圍以外備援）。') + '</div></div>';
@@ -712,11 +793,12 @@ try{
   if(Array.isArray(savedClubs)){ var ok=savedClubs.filter(clubOk).map(function(c){return {name:c.name.trim().slice(0,20),yd:c.yd};}); if(ok.length || savedClubs.length===0){clubs=ok;clubsAreDefault=false;} }
 }catch(e){}
 function saveClubs(){try{window.localStorage.setItem(CLUB_KEY,JSON.stringify(clubs));}catch(e){} clubsAreDefault=false;}
-var feat={club:true,rings:true,ringClubs:false,weather:false};
+var feat={club:true,rings:true,ringClubs:false,weather:false,canopy:false};
 try{
   var savedFeat=JSON.parse(window.localStorage.getItem(FEAT_KEY)||"null");
-  if(savedFeat && typeof savedFeat==="object") ["club","rings","ringClubs","weather"].forEach(function(k){ if(typeof savedFeat[k]==="boolean") feat[k]=savedFeat[k]; });
+  if(savedFeat && typeof savedFeat==="object") ["club","rings","ringClubs","weather","canopy"].forEach(function(k){ if(typeof savedFeat[k]==="boolean") feat[k]=savedFeat[k]; });
 }catch(e){}
+window.__golfFeatCanopy = function(){ return !!feat.canopy; };
 function saveFeat(){try{window.localStorage.setItem(FEAT_KEY,JSON.stringify(feat));}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});}
 function ydM(y){return Math.round(y)+" 碼（"+Math.round(y*M_PER_YD)+" 公尺）";}
@@ -840,19 +922,26 @@ function clubsChanged(rerenderList){
   else document.getElementById("clubDefaultNote").textContent="已儲存你的球桿設定。";
   render(); drawRings();
 }
+function refreshCanopy(){
+  var recompute = function(){ if (st.elevs && st.a && st.b){ compute(); drawLine(); } render(); };
+  if (feat.canopy && !canopyCache[activeCourse.canopyUrl]) loadCanopy(activeCourse.canopyUrl).then(recompute);
+  else recompute();
+}
 function syncFeatUI(){
   document.getElementById("swClub").checked=feat.club;
   document.getElementById("swRings").checked=feat.rings;
   document.getElementById("swRingClubs").checked=feat.ringClubs;
   document.getElementById("swWeather").checked=feat.weather;
+  document.getElementById("swCanopy").checked=feat.canopy;
   document.getElementById("swRingClubsRow").style.opacity=feat.rings?"1":"0.5";
-  document.getElementById("featSummary").textContent="· 選桿"+(feat.club?"開":"關")+" · 距離圈"+(feat.rings?"開":"關")+" · 天氣"+(feat.weather?"開":"關");
+  document.getElementById("featSummary").textContent="· 選桿"+(feat.club?"開":"關")+" · 距離圈"+(feat.rings?"開":"關")+" · 天氣"+(feat.weather?"開":"關")+" · 樹冠"+(feat.canopy?"開":"關");
 }
-["Club:club","Rings:rings","RingClubs:ringClubs","Weather:weather"].forEach(function(pair){
+["Club:club","Rings:rings","RingClubs:ringClubs","Weather:weather","Canopy:canopy"].forEach(function(pair){
   var p=pair.split(":");
   document.getElementById("sw"+p[0]).onchange=function(ev){
     feat[p[1]]=ev.target.checked; saveFeat(); syncFeatUI();
     if(p[1]==="weather"){ if(window.__wxSync) window.__wxSync(feat.weather); }
+    else if(p[1]==="canopy"){ refreshCanopy(); }
     else { render(); drawRings(); }
   };
 });
@@ -865,6 +954,7 @@ document.getElementById("clubAdd").onclick=function(){
 document.getElementById("clubSort").onclick=function(){ clubs.sort(function(a,b){return b.yd-a.yd;}); saveClubs(); clubsChanged(true); };
 document.getElementById("clubReset").onclick=function(){ clubs=defaultClubs(); saveClubs(); clubsAreDefault=true; clubMsg(""); renderClubList(); render(); drawRings(); };
 syncFeatUI(); renderClubList();
+if (feat.canopy) loadCanopy(activeCourse.canopyUrl);
 
 // 測試用
 function selectCourse(id, opts){
@@ -879,6 +969,7 @@ function selectCourse(id, opts){
   }catch(e){}
   renderCourseChrome();
   loadDtm(activeCourse.dtmUrl);
+  if (feat.canopy) loadCanopy(activeCourse.canopyUrl);
   if (changed){
     st.a = null; st.b = null; st.armed = "A"; st.manual = null; st.elevs = null; st.result = null; st.seq++;
     if (meMk){ map.removeLayer(meMk); meMk = null; }

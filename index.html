@@ -137,7 +137,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
 <div id="app">
   <div id="mapwrap">
     <div id="map"></div>
-    <div class="hdr"><div class="hdr-top"><div class="t" id="courseTitle">觀音山高爾夫球場</div><div class="csw" id="courseSwitch" role="tablist" aria-label="選擇球場"><button type="button" data-course="guanyinshan" class="on" role="tab" aria-selected="true">觀音山</button><button type="button" data-course="cck" role="tab" aria-selected="false">清泉崗</button></div></div><div class="s" id="courseAddr">高雄市大樹區三和路140號 · AB 兩點測距</div></div>
+    <div class="hdr"><div class="hdr-top"><div class="t" id="courseTitle">觀音山高爾夫球場</div><div class="csw" id="courseSwitch" role="tablist" aria-label="選擇球場"><button type="button" data-course="guanyinshan" class="on" role="tab" aria-selected="true">觀音山</button><button type="button" data-course="cck" role="tab" aria-selected="false">清泉崗</button><button type="button" data-course="shanhu" role="tab" aria-selected="false">山湖觀</button></div></div><div class="s" id="courseAddr">高雄市大樹區三和路140號 · AB 兩點測距</div></div>
     <div class="toast" id="toast"></div>
   </div>
   <div id="bottom">
@@ -183,6 +183,7 @@ th{background:var(--card);color:var(--sub);font-weight:600}
       <summary id="scoreTitle">各洞資料（藍梯）</summary>
       <table id="scoreOut"></table>
       <table id="scoreIn"></table>
+      <table id="scoreThird" style="display:none"></table>
       <div class="note" id="scoreNote"></div>
     </details>
     <details>
@@ -236,6 +237,22 @@ var COURSES = {
     scoreOut: [["1","355","4"],["2","447","4"],["3","434","4"],["4","229","3"],["5","429","4"],["6","335","4"],["7","530","5"],["8","409","4"],["9","335","4"],["前九洞","3,503","36"]],
     scoreIn: [["10","450","4"],["11","225","3"],["12","390","4"],["13","480","5"],["14","430","4"],["15","435","4"],["16","535","5"],["17","185","3"],["18","435","4"],["後九洞","3,565","36"]],
     scoreNote: "全場 18 洞，標準桿 72，白梯全長 7,068 碼（公開資料未提供藍梯各洞碼數，改採用白梯資料）。來源：環球高爾夫（golf.tw）公開球洞資料；地址與位置核對自交通部觀光署。查不到各洞發球台與果嶺的可靠座標，請直接在地圖上自由測距。"
+  },
+  shanhu: {
+    id: "shanhu",
+    short: "山湖觀",
+    name: "山湖觀高爾夫球場",
+    address: "屏東縣高樹鄉廣興村中正路190號",
+    center: [22.734591, 120.633447],
+    zoom: 15,
+    dtmUrl: "data/dtm-shanhu.json",
+    canopyUrl: "data/canopy-shanhu.json",
+    scoreTitle: "各洞資料（藍梯，27 洞）",
+    teeLabel: "藍梯（碼）",
+    scoreOut: [["1","557","5"],["2","389","4"],["3","179","3"],["4","393","4"],["5","541","5"],["6","382","4"],["7","201","3"],["8","456","4"],["9","414","4"],["翠林區","3,512","36"]],
+    scoreIn: [["10","431","4"],["11","389","4"],["12","171","3"],["13","545","5"],["14","411","4"],["15","407","4"],["16","165","3"],["17","580","5"],["18","409","4"],["碧湖區","3,508","36"]],
+    scoreThird: [["19","405","4"],["20","351","4"],["21","212","3"],["22","549","5"],["23","439","4"],["24","419","4"],["25","181","3"],["26","557","5"],["27","390","4"],["御苑區","3,503","36"]],
+    scoreNote: "全場 27 洞，分為翠林區（1–9 洞）、碧湖區（10–18 洞）、御苑區（19–27 洞），標準桿合計 108；三區可組成三種 18 洞球場。以上為藍梯碼數，三區藍梯分別為 3,512、3,508、3,503 碼。來源：環球高爾夫（golf.tw）公開球洞資料，御苑區藍梯並經 GolfPass 核對；地址與位置核對自交通部觀光署。查不到各洞發球台與果嶺的可靠座標，請直接在地圖上自由測距。"
   }
 };
 function initialCourseId(){
@@ -297,6 +314,11 @@ function renderCourseChrome(){
   document.getElementById("scoreNote").textContent = activeCourse.scoreNote;
   fillTable("scoreOut", activeCourse.scoreOut, activeCourse.teeLabel);
   fillTable("scoreIn", activeCourse.scoreIn, activeCourse.teeLabel);
+  var thirdEl = document.getElementById("scoreThird");
+  if (thirdEl){
+    if (activeCourse.scoreThird){ thirdEl.style.display = ""; fillTable("scoreThird", activeCourse.scoreThird, activeCourse.teeLabel); }
+    else { thirdEl.style.display = "none"; thirdEl.innerHTML = ""; }
+  }
   document.querySelectorAll("#courseSwitch [data-course]").forEach(function(btn){
     var on = btn.dataset.course === activeCourse.id;
     btn.classList.toggle("on", on);

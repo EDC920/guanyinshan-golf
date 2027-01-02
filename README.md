@@ -6,17 +6,18 @@
 
 ## 支援球場
 
-可由地圖左上角切換球場，並會記住上次選擇的球場，也支援網址參數（`?course=guanyinshan`、`?course=cck`）；直接開啟主網址預設為觀音山。
+可由地圖左上角切換球場，並會記住上次選擇的球場，也支援網址參數（`?course=guanyinshan`、`?course=cck`、`?course=shanhu`）；直接開啟主網址預設為觀音山。
 
 | 球場 | 地址 | 內建高程 | 記分卡資料 |
 |---|---|---|---|
 | 觀音山高爾夫球場 | 高雄市大樹區三和路140號 | 內政部 2026 年版 20 m 裸地 DTM（`data/dtm-guanyinshan.json`） | 藍梯 18 洞，Par 72，7,030 碼 |
 | 清泉崗高爾夫球場 | 臺中市清水區和睦路二段305號 | 內政部 2026 年版 20 m 裸地 DTM（`data/dtm-cck.json`） | 白梯 18 洞，Par 72，7,068 碼（公開資料無藍梯各洞碼數，採用白梯；來源：環球高爾夫、交通部觀光署） |
+| 山湖觀高爾夫球場 | 屏東縣高樹鄉廣興村中正路190號 | 內政部 2026 年版 20 m 裸地 DTM（`data/dtm-shanhu.json`） | 藍梯 27 洞（翠林區 1–9、碧湖區 10–18、御苑區 19–27），標準桿合計 108，三區藍梯 3,512／3,508／3,503 碼（來源：環球高爾夫、GolfPass、交通部觀光署） |
 
 ## 地形高程資料與精度
 
 - **球場及周邊**：採用[內政部地政司「2026年版全臺灣20公尺網格數值地形模型DTM資料」](https://data.gov.tw/dataset/178729)（內政部國土測繪中心空載光達測製之裸地高程，依**政府資料開放授權條款-第1版**使用）。資料以原生 TWD97 TM2 20 公尺網格儲存並採雙線性內插，排除樹冠與建築物高度，相較舊版 Copernicus DEM GLO-30 DSM（平均高估 +5.35 公尺、RMSE 7.81 公尺）顯著減少樹林造成的高低差誤差。
-- **樹冠高度（僅供阻擋判斷選用）**：樹冠高度 = max(0, DSM − DTM)。DSM 為 Copernicus DEM GLO-30（約 30 公尺解析度的衛星表面模型，取自 AWS 公開資料 `copernicus-dem-30m`），在 DTM 的 TWD97 20 公尺網格點上以雙線性內插取樣後相減。小於 2 公尺視為雜訊歸零，上限 30 公尺，以 0.5 公尺為單位存成整數。觀音山 `data/canopy-guanyinshan.json`（112 × 95，約 27 KB，gzip 約 8 KB），清泉崗 `data/canopy-cck.json`（134 × 134，約 38 KB，gzip 約 5 KB），範圍與各自的 DTM 相同。此 DSM 年代較早，可能和現在的樹木狀況不同，30 公尺解析度也無法判斷單獨一棵樹，且可能包含建物；觀音山部分球道上 DSM 也比裸地高數公尺，因此只能當參考。資料來源：Copernicus DEM GLO-30 © DLR/Airbus，依 Copernicus 授權使用。
+- **樹冠高度（僅供阻擋判斷選用）**：樹冠高度 = max(0, DSM − DTM)。DSM 為 Copernicus DEM GLO-30（約 30 公尺解析度的衛星表面模型，取自 AWS 公開資料 `copernicus-dem-30m`），在 DTM 的 TWD97 20 公尺網格點上以雙線性內插取樣後相減。小於 2 公尺視為雜訊歸零，上限 30 公尺，以 0.5 公尺為單位存成整數。觀音山 `data/canopy-guanyinshan.json`（112 × 95，約 27 KB，gzip 約 8 KB），清泉崗 `data/canopy-cck.json`（134 × 134，約 38 KB，gzip 約 5 KB），山湖觀 `data/canopy-shanhu.json`（73 × 140，約 23 KB），範圍與各自的 DTM 相同。此 DSM 年代較早，可能和現在的樹木狀況不同，30 公尺解析度也無法判斷單獨一棵樹，且可能包含建物；觀音山部分球道上 DSM 也比裸地高數公尺，因此只能當參考。資料來源：Copernicus DEM GLO-30 © DLR/Airbus，依 Copernicus 授權使用。
 - **範圍以外備援**：若測距點超出球場 20 公尺 DTM 涵蓋範圍，自動改用 [Open-Meteo Elevation API](https://open-meteo.com/)（約 90 公尺解析度 Copernicus DEM GLO-90）。
 
 ## 功能設定
